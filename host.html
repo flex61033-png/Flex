@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flex Host Panel</title>
+<style>
+:root{--bg:#F4F5FA;--card:#fff;--bd:#C9CEE4;--tx:#12162B;--mu:#4B5278;--ac:#D63A14;--on:#fff;--ok:#0B7A3E;--er:#B3261E;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1220;--card:#1A1F38;--bd:#3A4270;--tx:#F2F4FA;--mu:#B4BBD8;--ac:#FF5A36;--on:#0F1220;--ok:#5FD68F;--er:#FF8A80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1220;--card:#1A1F38;--bd:#3A4270;--tx:#F2F4FA;--mu:#B4BBD8;--ac:#FF5A36;--on:#0F1220;--ok:#5FD68F;--er:#FF8A80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,Arial,sans-serif;min-height:100vh}
+button,input,select,textarea{font:inherit}
+.logo{font-weight:900;letter-spacing:3px;color:var(--ac);font-size:24px;display:flex;align-items:center;gap:8px}
+.logo svg{width:1em;height:1em}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.hl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tag{font-size:13px;color:var(--mu);border:1px solid var(--bd);border-radius:20px;padding:6px 12px}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 48px;display:flex;flex-direction:column;gap:18px}
+h1{margin:0;font-size:28px}h2{margin:0;font-size:18px}
+.sub{margin:6px 0 0;color:var(--mu);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.f{display:flex;flex-direction:column;gap:6px}
+label{font-size:13px;color:var(--mu)}
+input,select,textarea{height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:15px;width:100%}
+input:disabled{opacity:.7}
+textarea{height:130px;padding:12px;resize:vertical}
+.btn{height:44px;padding:0 20px;border-radius:10px;border:0;background:var(--ac);color:var(--on);font-weight:700;font-size:15px;cursor:pointer}
+.btn.o,.bk{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.bk{height:40px;padding:0 14px;border-radius:10px;font-weight:700;cursor:pointer}
+.bk.on{color:var(--ac);border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.top2{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stats span{display:block;font-size:12px;color:var(--mu)}.stats b{font-size:16px}
+.acts{display:flex;gap:10px;flex-wrap:wrap}.acts .btn{flex:1;min-width:90px}
+.msg{min-height:20px;font-size:14px;color:var(--er)}.msg.ok{color:var(--ok)}
+.note{font-size:13px;color:var(--mu);margin:0;line-height:1.5}
+.row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--bd);font-size:15px}
+.row span:first-child{color:var(--mu)}
+.rrow{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:8px;align-items:center}
+.pts{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.big{font-size:30px;font-weight:800}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.dlg{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:24px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:12px}
+@media (max-width:720px){.rrow{grid-template-columns:1fr 1fr}header{padding:10px 16px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,collection,onSnapshot,getDocs,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {makeCall} from "./api.js";
+const firebaseConfig={apiKey:"AIzaSyBni2uAapPjrpAUMFo1ZRCbbI9PEk_hay4",authDomain:"flex-5ebf4.firebaseapp.com",projectId:"flex-5ebf4",storageBucket:"flex-5ebf4.firebasestorage.app",messagingSenderId:"431927423811",appId:"1:431927423811:web:518e7a087d55a57c2f35f6"};
+const fbApp=initializeApp(firebaseConfig),fbAuth=getAuth(fbApp),fs=getFirestore(fbApp);
+const call=makeCall(fbAuth,fs);
+(function(){
+var S={base:null,rooms:[],refs:[],tx:[],ready:false,busy:false},cur=null,rows=null,ST=[];
+var MODES=['Survival','Battle Royale','CS (Clash Squad)'],FMTS=['Solo','Duo','Squad'],DPP=[12,9,8,7,6,5,4,3,2,1],EMAIL='@flexplayers.app';
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var MARK='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>';
+function emsg(e){var c=(e&&e.code)||'';if(c==='auth/invalid-credential'||c==='auth/user-not-found'||c==='auth/wrong-password'||c==='functions/not-found')return 'Wrong username/UID or password.';if(c==='auth/too-many-requests')return 'Too many attempts. Try again later.';if(c==='auth/network-request-failed')return 'No internet connection.';return (e&&e.message&&c.indexOf('functions/')===0)?e.message:'Something went wrong. Please try again.'}
+function msg(t,ok){var m=$('#msg');if(m){m.textContent=t;m.className='msg'+(ok?' ok':'')}}
+function room(id){return S.rooms.find(function(r){return r.id===id})}
+function isHost(){return S.base&&(S.base.role==='host'||S.base.role==='admin')}
+function fdt(v){try{return new Date(v).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}catch(e){return v}}
+function shell(tab,inner){var h=location.hash;var nav=[['rooms','My Rooms'],['create','Create Room'],['earn','Earnings'],['promo','Promo Code']].map(function(x){return '<button class="bk '+(tab===x[0]?'on':'')+'" data-a="'+(x[0]==='create'?'new':'go')+'" data-h="'+x[0]+'">'+x[1]+'</button>'}).join('');
+return '<header><div class="hl">'+(h==='#rooms'||h===''?'':'<button class="bk" data-a="back">\u2190 Back</button>')+'<span class="logo">'+MARK+'FLEX</span><span class="tag">Host Panel</span></div><nav class="hl" aria-label="Main">'+nav+'<button class="bk" data-a="logout">Logout</button></nav></header><main>'+inner+'</main>'}
+function fld(id,l,v,t,ph,x){return '<div class="f"><label for="'+id+'">'+l+'</label><input id="'+id+'" type="'+(t||'text')+'" value="'+esc(v)+'" placeholder="'+(ph||'')+'" autocomplete="off"'+(x||'')+'></div>'}
+function sel(id,l,arr,v){return '<div class="f"><label for="'+id+'">'+l+'</label><select id="'+id+'">'+arr.map(function(x){return '<option'+(x===v?' selected':'')+'>'+x+'</option>'}).join('')+'</select></div>'}
+function pts(r,x){var rk=+x.rank,kl=+x.kills||0,tb=(r.pp&&r.pp.length?r.pp:DPP),kp=r.kp==null?1:r.kp,p=(rk>0?(tb[rk-1]||0):0)+kl*kp;return{pts:p,win:p*r.pv}}
+var V={
+login:function(){return '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px"><div class="card" style="width:100%;max-width:420px"><span class="logo">'+MARK+'FLEX</span><div><h1>Host login</h1><p class="sub">Login with your Flex account.</p></div>'+fld('u','Username / User ID','','text','Username or 10-digit UID')+'<div class="f"><label for="pw">Password</label><input id="pw" type="password" autocomplete="off"></div><div class="msg" id="msg" role="alert"></div><button class="btn" data-a="login">Login</button></div></div>'},
+noaccess:function(){return shell('','<div class="card"><h2>No host access</h2><p class="sub" style="margin:0">This account is not a host yet. Ask the admin to make you a host, then login again.</p><div class="acts"><button class="btn" data-a="logout">Logout</button></div></div>')},
+rooms:function(){var td=new Date().toDateString(),pt=0,pa=0,rt=0;S.rooms.forEach(function(r){pa+=r.joined||0;if(new Date(r.start).toDateString()===td){pt+=r.joined||0;rt++}});var L=S.rooms.slice().sort(function(a,b){return String(b.start).localeCompare(String(a.start))}).map(function(r){var d=r.status==='Completed',busy=r.status==='Settling';
+return '<div class="card"><div class="top2"><h2>'+esc(r.title)+'</h2><span class="tag">'+esc(r.status)+'</span></div><p class="sub" style="margin:0">'+esc(r.mode)+' \u00b7 '+esc(r.fmt)+' \u00b7 '+esc(fdt(r.start))+'</p><div class="stats"><div><span>Players</span><b>'+(r.joined||0)+'/'+r.max+'</b></div><div><span>Entry fee</span><b>'+(r.fee?'\u20b9'+r.fee:'Free')+'</b></div><div><span>Prize pool</span><b>\u20b9'+r.prize+'</b></div><div><span>Per point</span><b>\u20b9'+r.pv+'</b></div></div>'+(r.resultBy?'<p class="note">Result by: '+esc(fdt(r.resultBy))+(r.resultAt?' \u00b7 Uploaded: '+esc(fdt(r.resultAt)):'')+'</p>':'')+'<div class="acts">'+(r.status==='Open'?'<button class="btn o" data-a="edit" data-id="'+r.id+'">Edit</button>':'')+(!d&&!busy?'<button class="btn o" data-a="idpw" data-id="'+r.id+'">Room ID</button>':'')+'<button class="btn o" data-a="plist" data-id="'+r.id+'">Players ('+(r.joined||0)+')</button><button class="btn" data-a="result" data-id="'+r.id+'">'+(d?'View result':'Enter result')+'</button></div></div>'}).join('');
+return shell('rooms','<div><h1>My Rooms</h1><p class="sub">Create rooms, publish Room ID and upload results.</p></div><div class="card"><div class="stats"><div><span>Players today</span><b class="big">'+pt+'</b></div><div><span>Rooms today</span><b class="big">'+rt+'</b></div><div><span>Players, all rooms</span><b class="big">'+pa+'</b></div></div></div>'+(L?'<div class="cards">'+L+'</div>':'<div class="card"><p class="sub" style="margin:0">You have not created any room yet.</p><div class="acts"><button class="btn" data-a="new">Create Room</button></div></div>'))},
+create:function(){var r=cur&&room(cur);r=r||{title:'',mode:MODES[1],fmt:'Squad',max:48,fee:0,pv:'',prize:'',start:'',resultBy:'',rules:[],pp:DPP,kp:1};var tb=r.pp&&r.pp.length?r.pp:DPP;
+var pi='';for(var i=0;i<10;i++)pi+=fld('p'+i,'Rank '+(i+1),tb[i]==null?0:tb[i],'number');
+return shell('create','<div><h1>'+(cur?'Edit Room':'Create Room')+'</h1><p class="sub">Players see these details on the Game screen.</p></div><div class="card"><div class="grid">'+fld('t','Room title',r.title,'text','Example: Weekend Squad Cup')+sel('m','Category',MODES,r.mode)+sel('fm','Format',FMTS,r.fmt)+fld('mx','Player limit',r.max,'number')+fld('mp','Minimum points to join (0 = anyone)',r.minPts||0,'number')+'<input type="hidden" id="fe" value="0"><input type="hidden" id="pz" value="0"><input type="hidden" id="pv" value="0">'+fld('st','Start time',r.start,'datetime-local')+fld('rt','Result upload time',r.resultBy||'','datetime-local')+'</div><div class="f"><label for="ru">Rules (one rule per line)</label><textarea id="ru" placeholder="Write each rule on a new line">'+esc((r.rules||[]).join('\n'))+'</textarea></div><h2>Points</h2><p class="note">Placement points for each rank. Ranks you leave at 0 get no placement points.</p><div class="pts">'+pi+'</div><div class="grid">'+fld('kp','Points per kill',r.kp==null?1:r.kp,'number')+'</div><p class="note">Free room. Players earn points from rank and kills.</p><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="back">Cancel</button><button class="btn" data-a="saveroom">Save Room</button></div></div>')},
+result:function(){var r=cur&&room(cur);if(!r)return V.rooms();
+var head='<div><h1>'+(r.status==='Completed'?'Result':'Enter Result')+'</h1><p class="sub">'+esc(r.title)+' \u00b7 \u20b9'+r.pv+' per point \u00b7 Prize pool \u20b9'+r.prize+'</p></div>';
+if(r.status==='Completed'){return shell('rooms',head+'<div class="card">'+(r.board||[]).map(function(x){return '<div class="rrow"><span>'+esc(x.name)+'</span><span>Rank #'+x.rank+'</span><span>'+x.kills+' kills</span><span>'+x.pts+' pts</span><span><b>\u20b9'+x.win+'</b></span></div>'}).join('')+'<p class="note">Total paid: \u20b9'+(r.paid||0)+'. This result is final.</p></div>')}
+if(r.status==='Settling')return shell('rooms',head+'<div class="card"><p class="sub" style="margin:0">Result is being published. Please wait.</p></div>');
+if(rows===null)return shell('rooms',head+'<div class="card"><p class="sub" style="margin:0">Loading players...</p></div>');
+if(!rows.length)return shell('rooms',head+'<div class="card"><p class="sub" style="margin:0">No players have joined this room yet.</p></div>');
+var R=rows.map(function(x,i){return '<div class="rrow"><span><b>'+esc(x.name)+'</b><br><span class="note">UID '+esc(x.who)+'</span></span><input data-f="rank" data-i="'+i+'" type="number" aria-label="Rank of '+esc(x.name)+'" placeholder="Rank" value="'+esc(x.rank)+'"><input data-f="kills" data-i="'+i+'" type="number" aria-label="Kills of '+esc(x.name)+'" placeholder="Kills" value="'+esc(x.kills)+'"><span id="p'+i+'">0 pts</span><b id="w'+i+'">\u20b90</b></div>'}).join('');
+return shell('rooms',head+'<div class="card">'+R+'<p class="note" id="tot"></p><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn" data-a="publish">Publish Result</button></div></div><p class="note">Every joined player needs a rank and kills. Publishing gives each player their points, prize and rank. It cannot be undone.</p>')},
+earn:function(){var done=S.rooms.filter(function(r){return r.status==='Completed'}),tc=0,tp=0,th=0,rf=0;S.tx.forEach(function(t){if(t.k==='Referral')rf+=t.a});
+var L=done.map(function(r){var c=r.collected||0,p=r.paid||0,h=r.hostEarn||0;tc+=c;tp+=p;th+=h;return '<div class="row"><span>'+esc(r.title)+' \u00b7 '+(r.joined||0)+' players</span><span>\u20b9'+c+' in, \u20b9'+p+' prizes, <b>\u20b9'+h+' yours</b></span></div>'}).join('');
+return shell('earn','<div><h1>Earnings</h1><p class="sub">From completed rooms</p></div><div class="card"><div class="stats"><div><span>Entry fees collected</span><b class="big">\u20b9'+Math.round(tc*100)/100+'</b></div><div><span>Prizes paid</span><b class="big">\u20b9'+Math.round(tp*100)/100+'</b></div><div><span>Your host earning</span><b class="big">\u20b9'+Math.round(th*100)/100+'</b></div><div><span>Referral earning</span><b class="big">\u20b9'+Math.round(rf*100)/100+'</b></div></div><p class="note">Your host earning is your share of the platform cut on every player in your rooms. Free rooms earn nothing. Earnings are added to your Promo balance, which you can withdraw.</p></div><div class="card"><h2>Room by room</h2>'+(L||'<p class="sub" style="margin:0">No completed rooms yet.</p>')+'</div>')},
+promo:function(){var b=S.base,pe=0;S.tx.forEach(function(t){if(t.k==='Promo'||t.k==='Referral')pe+=t.a});
+var L=S.refs.map(function(r){return '<div class="row"><span>'+esc(r.un)+' \u00b7 '+esc(r.name)+'</span><span>'+esc(r.at||'')+'</span></div>'}).join('');
+return shell('promo','<div><h1>Promo Code</h1><p class="sub">Share your code. You earn a share every time a player who used your code plays a match.</p></div><div class="card"><div class="big">'+esc(b.pc)+'</div><div class="acts"><button class="btn o" data-a="copy">Copy code</button></div><div class="stats"><div><span>Players who used it</span><b class="big">'+S.refs.length+'</b></div><div><span>Promo earned</span><b class="big">\u20b9'+pe+'</b></div></div></div><div class="card"><h2>Who used your code</h2>'+(L||'<p class="sub" style="margin:0">No one has used your code yet.</p>')+'</div>')}
+};
+function sum(){var r=room(cur);if(!r||!rows)return;var t=0;rows.forEach(function(x,i){var c=pts(r,x);t+=c.win;var p=$('#p'+i),w=$('#w'+i);if(p)p.textContent=c.pts+' pts';if(w)w.textContent='\u20b9'+c.win});var e=$('#tot');if(e)e.textContent='Total payout: \u20b9'+t+' of \u20b9'+r.prize+' prize pool'}
+function route(keep){var h=(location.hash||'').slice(1)||'rooms';if(S.busy)return;
+if(!S.ready){$('#app').innerHTML='<p class="sub" style="padding:40px;text-align:center">Loading...</p>';return}
+var cu=fbAuth.currentUser;
+if(!cu){$('#app').innerHTML=V.login();return}
+if(!S.base){$('#app').innerHTML='<p class="sub" style="padding:40px;text-align:center">Loading...</p>';return}
+if(!isHost()||S.base.blocked){$('#app').innerHTML=V.noaccess();return}
+if(h==='login'||!V[h]||h==='noaccess')h='rooms';
+if((h==='result')&&!cur)h='rooms';
+if(location.hash.slice(1)!==h)try{history.replaceState(null,'','#'+h)}catch(e){}
+if(ST.length>1&&ST[ST.length-2]===h)ST.pop();else if(ST[ST.length-1]!==h)ST.push(h);
+$('#app').innerHTML=V[h]();if(!keep)window.scrollTo(0,0);if(h==='result')sum()}
+function go(h){if(location.hash==='#'+h)route();else location.hash=h}
+function refresh(){var h=(location.hash||'').slice(1);if(h==='create'||h==='result'&&rows&&rows.length&&room(cur)&&room(cur).status!=='Completed')return;route(true)}
+function dlg(inner){$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true">'+inner+'</div></div>'}
+document.addEventListener('click',async function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a,id=b.dataset.id,r=id&&room(id);
+if(a==='go')go(b.dataset.h);
+else if(a==='back'){if($('#modal').innerHTML)$('#modal').innerHTML='';else if(ST.length>1)history.back();else go('rooms')}
+else if(a==='login'){var idv=($('#u').value||'').trim(),pw=$('#pw').value;if(!idv||!pw)return msg('Enter username/UID and password.');
+b.disabled=true;S.busy=true;
+try{var em=/^\d{10}$/.test(idv)?(await call('resolveLogin',{id:idv})).email:idv.toLowerCase()+EMAIL;await signInWithEmailAndPassword(fbAuth,em,pw);S.busy=false;route()}catch(err){S.busy=false;msg(emsg(err))}
+b.disabled=false}
+else if(a==='logout'){await signOut(fbAuth);cur=null;ST=[];location.hash='rooms'}
+else if(a==='new'){cur=null;go('create')}
+else if(a==='edit'){cur=id;go('create')}
+else if(a==='plist'){dlg('<h2>Players in this room</h2><p class="note" id="pl">Loading...</p><div class="acts"><button class="btn" data-a="close">Close</button></div>');
+getDocs(collection(fs,'rooms',id,'players')).then(function(qs){var L=qs.docs.map(function(d){return d.data()}).sort(function(x,y){return String(x.un).localeCompare(String(y.un))});var e=$('#pl');if(!e)return;e.outerHTML=L.length?'<div id="pl"><p class="note">'+L.length+' player(s) joined</p>'+L.map(function(x,i){return '<div class="row"><span><b>'+(i+1)+'. '+esc(x.name||x.un)+'</b> (@'+esc(x.un)+')<br><small>Flex UID: '+esc(x.uid)+'</small><br><small>Game ID: '+esc(x.gi||'-')+'</small><br><small>Nickname: '+esc(x.nick||'-')+'</small></span></div>'}).join('')+'</div>':'<p class="note" id="pl">No player has joined yet.</p>'}).catch(function(){var e=$('#pl');if(e)e.textContent='Could not load the list. Try again.'})}
+else if(a==='result'){cur=id;rows=null;go('result');
+if(r&&r.status!=='Completed'){getDocs(collection(fs,'rooms',id,'players')).then(function(qs){rows=qs.docs.map(function(d){return{who:d.data().uid,name:d.data().un,rank:'',kills:''}});route(true)}).catch(function(){rows=[];route(true)})}}
+else if(a==='copy'){try{navigator.clipboard.writeText(S.base.pc)}catch(er){}b.textContent='Copied'}
+else if(a==='close'){if(e.target===b||b.classList.contains('btn'))$('#modal').innerHTML=''}
+else if(a==='saveroom'){var g=function(i){return ($('#'+i).value||'').trim()};
+var pp=[];for(var i=0;i<10;i++)pp.push(Math.max(0,Math.floor(+g('p'+i)||0)));
+var d={title:g('t'),mode:g('m'),fmt:g('fm'),max:+g('mx'),fee:+g('fe'),pv:+g('pv'),prize:+g('pz'),start:g('st'),resultBy:g('rt'),kp:+g('kp'),minPts:+g('mp')||0,pp:pp,rules:g('ru').split('\n').map(function(x){return x.trim()}).filter(Boolean)};
+if(!d.title)return msg('Enter a room title.');if(!(d.max>=2))return msg('Player limit must be at least 2.');
+if(g('fe')===''||d.fee<0)return msg('Enter the entry fee (0 for a free room).');if(d.fee>0&&!(d.pv>0))return msg('Enter the prize per point.');
+if(d.fee>0&&(g('pz')===''||d.prize<0))return msg('Enter the prize pool.');if(!d.resultBy)return msg('Choose the result upload time.');if(d.fee===0){d.pv=0;d.prize=0}if(!d.start)return msg('Choose a start time.');if(!d.rules.length)return msg('Add at least one rule.');
+if(!(d.kp>=0))return msg('Enter points per kill.');
+b.disabled=true;try{await call('hostSaveRoom',{id:cur||undefined,room:d});cur=null;go('rooms')}catch(err){msg(emsg(err))}b.disabled=false}
+else if(a==='idpw'){dlg('<h2>Room ID and password</h2><div class="f"><label for="xr">Room ID</label><input id="xr" autocomplete="off"></div><div class="f"><label for="xp">Password</label><input id="xp" autocomplete="off"></div><p class="note">Only players who joined this room will see it. New players cannot join after you publish.</p><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="idsave" data-id="'+id+'">Publish</button></div>')}
+else if(a==='idsave'){var xr=($('#xr').value||'').trim(),xp=($('#xp').value||'').trim();if(!xr||!xp)return msg('Enter both Room ID and password.');b.disabled=true;try{await call('hostSetCreds',{roomId:id,rid:xr,rpw:xp});$('#modal').innerHTML=''}catch(err){b.disabled=false;msg(emsg(err))}}
+else if(a==='publish'){var rm=room(cur);for(var i2=0;i2<rows.length;i2++){var x=rows[i2];if(!(+x.rank>=1)||x.kills===''||+x.kills<0)return msg('Fill rank (1 or more) and kills for every player.')}
+var t=0;rows.forEach(function(x){t+=pts(rm,x).win});if(t>rm.prize)return msg('Total payout \u20b9'+t+' is more than the prize pool \u20b9'+rm.prize+'.');
+b.disabled=true;try{await call('hostPublishResult',{roomId:cur,rows:rows.map(function(x){return{who:x.who,rank:+x.rank,kills:+x.kills}})});rows=null;go('rooms')}catch(err){b.disabled=false;msg(emsg(err))}}
+});
+document.addEventListener('input',function(e){var t=e.target;if(t.dataset.f&&rows){rows[+t.dataset.i][t.dataset.f]=t.value;sum()}});
+window.addEventListener('hashchange',function(){route()});
+var unsubs=[];function fail(e){console.error(e)}
+onAuthStateChanged(fbAuth,function(user){unsubs.forEach(function(f){f()});unsubs=[];S.base=null;S.rooms=[];S.refs=[];S.tx=[];
+if(user){var uid=user.uid;
+unsubs.push(onSnapshot(doc(fs,'users',uid),function(d){S.base=d.exists()?d.data():null;refresh()},fail));
+unsubs.push(onSnapshot(collection(fs,'users',uid,'referrals'),function(qs){S.refs=qs.docs.map(function(d){return d.data()});refresh()},fail));
+unsubs.push(onSnapshot(collection(fs,'users',uid,'tx'),function(qs){S.tx=qs.docs.map(function(d){return d.data()});refresh()},fail));
+unsubs.push(onSnapshot(query(collection(fs,'rooms'),where('hostId','==',uid)),function(qs){S.rooms=qs.docs.map(function(d){return Object.assign({id:d.id},d.data())});refresh()},fail))}
+S.ready=true;route()});
+route();
+})();
+</script>
+</body>
+</html>

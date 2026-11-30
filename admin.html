@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flex Admin</title>
+<style>
+:root{--bg:#F4F5FA;--card:#fff;--bd:#C9CEE4;--tx:#12162B;--mu:#4B5278;--ac:#D63A14;--on:#fff;--ok:#0B7A3E;--er:#B3261E;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1220;--card:#1A1F38;--bd:#3A4270;--tx:#F2F4FA;--mu:#B4BBD8;--ac:#FF5A36;--on:#0F1220;--ok:#5FD68F;--er:#FF8A80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1220;--card:#1A1F38;--bd:#3A4270;--tx:#F2F4FA;--mu:#B4BBD8;--ac:#FF5A36;--on:#0F1220;--ok:#5FD68F;--er:#FF8A80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,Arial,sans-serif;min-height:100vh}
+button,input,select{font:inherit}
+.logo{font-weight:900;letter-spacing:3px;color:var(--ac);font-size:24px;display:flex;align-items:center;gap:8px}
+.logo svg{width:1em;height:1em}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.hl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tag{font-size:13px;color:var(--mu);border:1px solid var(--bd);border-radius:20px;padding:6px 12px}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 48px;display:flex;flex-direction:column;gap:18px}
+h1{margin:0;font-size:28px}h2{margin:0;font-size:18px}
+.sub{margin:6px 0 0;color:var(--mu);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.f{display:flex;flex-direction:column;gap:6px}
+label{font-size:13px;color:var(--mu)}
+input,select{height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:15px;width:100%}
+.btn{height:44px;padding:0 20px;border-radius:10px;border:0;background:var(--ac);color:var(--on);font-weight:700;font-size:15px;cursor:pointer}
+.btn.o,.bk{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.bk{height:40px;padding:0 14px;border-radius:10px;font-weight:700;cursor:pointer}
+.bk.on{color:var(--ac);border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.top2{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.stats span{display:block;font-size:12px;color:var(--mu)}.stats b{font-size:18px}
+.acts{display:flex;gap:10px;flex-wrap:wrap}.acts .btn{flex:1;min-width:90px}
+.msg{min-height:20px;font-size:14px;color:var(--er)}.msg.ok{color:var(--ok)}
+.note{font-size:13px;color:var(--mu);margin:0;line-height:1.5}
+.row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--bd);font-size:15px}
+.row span:first-child{color:var(--mu)}
+.big{font-size:26px;font-weight:800}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.dlg{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:24px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:12px}
+@media (max-width:720px){header{padding:10px 16px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,collection,onSnapshot,getDoc,getDocs,getCountFromServer,getAggregateFromServer,sum,count,query,where,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {makeCall} from "./api.js";
+const firebaseConfig={apiKey:"AIzaSyBni2uAapPjrpAUMFo1ZRCbbI9PEk_hay4",authDomain:"flex-5ebf4.firebaseapp.com",projectId:"flex-5ebf4",storageBucket:"flex-5ebf4.firebasestorage.app",messagingSenderId:"431927423811",appId:"1:431927423811:web:518e7a087d55a57c2f35f6"};
+const fbApp=initializeApp(firebaseConfig),fbAuth=getAuth(fbApp),fs=getFirestore(fbApp);
+const call=makeCall(fbAuth,fs);
+(function(){
+var DF={cutPercent:20,hostPct:35,serverPct:35,refPct:5,cashierPercent:1,bonusUsePercent:10,minWithdraw:10};
+var S={base:null,pend:[],hist:[],rooms:[],ledger:[],tot:{},team:[],bl:[],fees:DF,app:{},reps:[],st:null,ready:false,busy:false},U=null,EMAIL='@flexplayers.app';
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fm(x){return Math.round((+x||0)*100)/100}
+var MARK='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>';
+function emsg(e){var c=(e&&e.code)||'';if(c==='auth/invalid-credential'||c==='auth/user-not-found'||c==='auth/wrong-password'||c==='functions/not-found')return 'Wrong username/UID or password.';if(c==='auth/too-many-requests')return 'Too many attempts. Try again later.';if(c==='auth/network-request-failed')return 'No internet connection.';return (e&&e.message&&c.indexOf('functions/')===0)?e.message:'Something went wrong. Please try again.'}
+function msg(t,ok){var m=$('#msg');if(m){m.textContent=t;m.className='msg'+(ok?' ok':'')}}
+function isAdmin(){return S.base&&(S.base.role==='admin'||S.base.role==='head')&&!S.base.blocked}
+function dlg(inner){$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true">'+inner+'</div></div>'}
+function fld(id,l,t,ph,v){return '<div class="f"><label for="'+id+'">'+l+'</label><input id="'+id+'" type="'+(t||'text')+'" placeholder="'+(ph||'')+'" value="'+esc(v==null?'':v)+'" autocomplete="off"></div>'}
+function st(l,v,m,big){return '<div><span>'+l+'</span><b'+(big?' class="big"':'')+'>'+(m?'\u20b9'+fm(v):(v==null?'-':v))+'</b></div>'}
+function shell(tab,inner){var tabs=[['dash','Dashboard'],['users','Players'],['team','Team'],['rooms','Rooms'],['reports','Reports'+(S.reps&&S.reps.length?' ('+S.reps.length+')':'')]].concat(S.base&&S.base.role==='head'?[['fees','Settings']]:[]);
+var nav=tabs.map(function(x){return '<button class="bk '+(tab===x[0]?'on':'')+'" data-a="go" data-h="'+x[0]+'">'+x[1]+'</button>'}).join('');
+return '<header><div class="hl"><span class="logo">'+MARK+'FLEX</span><span class="tag">Admin</span></div><nav class="hl" aria-label="Main">'+nav+'<button class="bk" data-a="logout">Logout</button></nav></header><main>'+inner+'</main>'}
+function hostStats(){var hs={};S.ledger.forEach(function(l){var h=hs[l.hostId]=hs[l.hostId]||{rooms:0,players:0,coll:0,earn:0};h.rooms++;h.players+=l.players||0;h.coll+=l.collected||0;h.earn+=l.host||0});return hs}
+function who(u){return esc(u.name||u.un)+' (@'+esc(u.un)+') \u00b7 '+esc(u.uid)}
+var V={
+login:function(){return '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px"><div class="card" style="width:100%;max-width:420px"><span class="logo">'+MARK+'FLEX</span><div><h1>Admin login</h1><p class="sub">Login with your Flex account.</p></div>'+fld('u','Username / User ID','text','Username or 10-digit UID')+'<div class="f"><label for="pw">Password</label><input id="pw" type="password" autocomplete="off"></div><div class="msg" id="msg" role="alert"></div><button class="btn" data-a="login">Login</button></div></div>'},
+noaccess:function(){return '<header><div class="hl"><span class="logo">'+MARK+'FLEX</span></div><nav class="hl"><button class="bk" data-a="logout">Logout</button></nav></header><main><div class="card"><h2>No access</h2><p class="sub" style="margin:0">This account is not an admin.</p></div></main>'},
+dash:function(){var t=S.tot||{},a=S.st,pa=0,run=0,rr=0;S.pend.forEach(function(w){pa+=w.amount});S.rooms.forEach(function(r){if(r.status==='Open'||r.status==='Live'){run+=r.joined||0;rr++}});
+var wal=a?a.dep+a.win+a.bon+a.pro:0;
+var sum=(t.collected||0);
+return shell('dash','<div class="top2"><div><h1>Dashboard</h1><p class="sub">Everything in one place</p></div><button class="btn o" data-a="stats">Refresh numbers</button></div>'+
+'<div class="card"><h2>Your money</h2><div class="stats">'+st('Your total income',t.ownerProfit,1,1)+st('Server reserve kept',t.serverReserve,1,1)+'</div></div>'+
+'<div class="card"><h2>People</h2><div class="stats">'+st('Total players',a&&a.players,0,1)+st('Playing now (in open rooms)',run,0,1)+st('Rooms running',rr,0,1)+st('Hosts',a&&a.hosts)+st('Cashiers',a&&a.cashiers)+st('Admins',a&&a.admins)+st('Blacklisted',a&&a.blocked)+'</div></div>'+
+'<div class="card"><h2>Money inside the app (player wallets)</h2><div class="stats">'+st('Total in all wallets',wal,1,1)+st('Deposit',a&&a.dep,1)+st('Winning',a&&a.win,1)+st('Bonus',a&&a.bon,1)+st('Earnings',a&&a.pro,1)+'</div><p class="note">This is the money the app owes to players if all of them withdrew.</p></div>'+
+'<div class="card"><h2>Money that moved</h2><div class="stats">'+st('Entry fees collected',t.collected,1)+st('Prizes paid to players',t.prizesPaid,1)+st('Host earnings',t.hostEarnings,1)+st('Referral earnings',t.referralEarnings,1)+st('Cashier commission',t.cashierCommission,1)+st('Server reserve',t.serverReserve,1)+st('Your income',t.ownerProfit,1)+'</div></div>'+
+'<div class="card"><h2>Withdrawals</h2><div class="stats">'+st('Paid out so far',t.withdrawn,1)+st('Pending requests',S.pend.length,0)+st('Pending amount',pa,1)+'</div><div class="acts"><button class="btn" data-a="go" data-h="wd">Open withdrawals</button></div></div>')},
+wd:function(){var P=S.pend.slice().sort(function(a,b){return a.ts-b.ts}).map(function(w){var held=w.claimedBy&&w.claimedAt>Date.now()-900000;return '<div class="card"><div class="top2"><h2>\u20b9'+w.amount+'</h2><span class="tag">'+esc(w.at)+'</span></div><div class="row"><span>Player</span><b>'+esc(w.un)+' ('+esc(w.uid)+')</b></div><div class="row"><span>UPI ID</span><b>'+esc(w.upi)+'</b></div>'+(held?'<p class="note">Being handled by cashier '+esc(w.claimedUn)+'</p>':'')+'<div class="acts"><button class="btn o" data-a="copy" data-v="'+esc(w.upi)+'">Copy UPI</button><button class="btn" data-a="paid" data-id="'+w.id+'">Mark Paid</button><button class="btn o" data-a="rej" data-id="'+w.id+'">Reject</button></div></div>'}).join('');
+var H=S.hist.slice().sort(function(a,b){return (b.pts||0)-(a.pts||0)}).map(function(w){return '<div class="row"><span>'+esc(w.un)+' \u00b7 \u20b9'+w.amount+' \u00b7 '+esc(w.pat||'')+(w.by?' \u00b7 by '+esc(w.by):'')+'</span><b>'+esc(w.status)+(w.note?' ('+esc(w.note)+')':'')+'</b></div>'}).join('');
+return shell('wd','<div><h1>Withdrawals</h1><p class="sub">Cashiers handle these. You can also pay or reject here.</p></div>'+(P?'<div class="cards">'+P+'</div>':'<div class="card"><p class="sub" style="margin:0">No pending withdrawals.</p></div>')+'<div class="card"><h2>Recently done</h2>'+(H||'<p class="sub" style="margin:0">Nothing yet.</p>')+'</div>')},
+users:function(){var body='';
+if(U){var w=function(l,k){return '<div><span>'+l+'</span><b>\u20b9'+fm(U[k])+'</b></div>'};
+body='<div class="card"><div class="top2"><h2>'+esc(U.name)+' (@'+esc(U.un)+')</h2><span class="tag">'+esc(U.role||'player')+(U.blocked?' \u00b7 blacklisted':'')+'</span></div><div class="row"><span>UID</span><b>'+esc(U.uid)+'</b></div><div class="row"><span>Mobile</span><b>'+esc(U.mobile||'-')+'</b></div><div class="row"><span>Gmail</span><b>'+esc(U.gmail||'-')+'</b></div><div class="row"><span>Game ID</span><b>'+esc(U.gi)+'</b></div><div class="stats">'+w('Deposit','dep')+w('Winning','win')+w('Bonus','bon')+w('Earnings','pro')+'</div><div class="acts"><button class="btn" data-a="adj">Adjust wallet</button><button class="btn o" data-a="blk" data-un="'+esc(U.un)+'" data-b="'+(U.blocked?'0':'1')+'">'+(U.blocked?'Remove from blacklist':'Blacklist')+'</button><button class="btn o" data-a="hold" data-un="'+esc(U.un)+'" data-h="'+(U.hold?'0':'1')+'">'+(U.hold?'Clear hold':'Put on hold')+'</button><button class="btn o" data-a="rolebtn">Change role</button></div></div><div class="card"><h2>Recent wallet history</h2>'+((U.tx||[]).map(function(t){return '<div class="row"><span>'+esc(t.k)+' \u00b7 '+esc(t.at)+'</span><b>'+(t.a<0?'-':'+')+'\u20b9'+Math.abs(t.a)+'</b></div>'}).join('')||'<p class="sub" style="margin:0">No history.</p>')+'</div>'}
+var BL=S.bl.map(function(u){return '<div class="row"><span>'+who(u)+' \u00b7 '+esc(u.role||'player')+'</span><button class="bk" data-a="blk" data-un="'+esc(u.un)+'" data-b="0">Remove</button></div>'}).join('');
+return shell('users','<div><h1>Players</h1><p class="sub">Search by username, 10-digit UID or mobile number.</p></div><div class="card"><div class="grid">'+fld('q','Search','text','Username or UID')+'</div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn" data-a="search">Search</button></div></div>'+body+'<div class="card"><h2>Blacklist</h2>'+(BL||'<p class="sub" style="margin:0">No one is blacklisted.</p>')+'<p class="note">A blacklisted person cannot join rooms or withdraw. A blacklisted host or cashier cannot use their panel.</p></div>')},
+team:function(){var hs=hostStats();
+function sec(role,title){var L=S.team.filter(function(u){return u.role===role}).map(function(u){var d='';
+if(role==='host'){var h=hs[u.id]||{rooms:0,players:0,coll:0,earn:0};d='<p class="note">Rooms '+h.rooms+' \u00b7 Players '+h.players+' \u00b7 Fees collected \u20b9'+fm(h.coll)+' \u00b7 <b>Earned \u20b9'+fm(h.earn)+'</b></p>'}
+if(role==='cashier'){var owed=fm((u.cPaid||0)+(u.cEarn||0)-(u.cSettled||0));d='<p class="note">Payments '+(u.cCount||0)+' \u00b7 Paid out \u20b9'+fm(u.cPaid)+' \u00b7 Commission \u20b9'+fm(u.cEarn)+' \u00b7 Limit \u20b9'+(u.cMax||0)+' per payment \u00b7 <b>You owe him \u20b9'+owed+'</b></p>'}
+var me=u.id===fbAuth.currentUser.uid;
+return '<div class="card"><div class="top2"><h2>'+who(u)+'</h2><span class="tag">'+(u.blocked?'blacklisted':'active')+'</span></div>'+d+(me?'<p class="note">This is you.</p>':'<div class="acts">'+(role==='cashier'?'<button class="btn" data-a="settle" data-un="'+esc(u.un)+'">Settle payment</button>':'')+'<button class="btn o" data-a="blk" data-un="'+esc(u.un)+'" data-b="'+(u.blocked?'0':'1')+'">'+(u.blocked?'Remove blacklist':'Blacklist')+'</button><button class="btn o" data-a="remove" data-un="'+esc(u.un)+'">Remove from team</button></div>')+'</div>'}).join('');
+return '<h2>'+title+'</h2>'+(L?'<div class="cards">'+L+'</div>':'<div class="card"><p class="sub" style="margin:0">None yet.</p></div>')}
+return shell('team','<div><h1>Team</h1><p class="sub">Hosts, cashiers and admins. The person must Sign Up in the player app first.</p></div><div class="card"><h2>Add a team member</h2><div class="grid">'+fld('tu','Username or UID','text','Username or 10-digit UID')+'<div class="f"><label for="tr">Role</label><select id="tr"><option value="host">Host</option><option value="cashier">Cashier (pays withdrawals)</option><option value="admin">Admin</option></select></div></div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn" data-a="addteam">Add</button></div></div>'+sec('host','Hosts')+sec('cashier','Cashiers')+sec('admin','Admins'))},
+rooms:function(){var L=S.rooms.slice().sort(function(a,b){return String(b.start).localeCompare(String(a.start))}).map(function(r){return '<div class="row"><span>'+esc(r.title)+' \u00b7 '+esc(r.mode)+' '+esc(r.fmt)+' \u00b7 '+(r.joined||0)+'/'+r.max+' players \u00b7 '+(r.fee?'\u20b9'+r.fee:'Free')+'</span><span><b>'+esc(r.status)+'</b> '+((r.status==='Open'||r.status==='Live')?'<button class="bk" data-a="canc" data-id="'+r.id+'">Cancel</button>':'')+'</span></div>'}).join('');
+return shell('rooms','<div><h1>Rooms</h1><p class="sub">Cancelling a room tells every joined player.</p></div><div class="card">'+(L||'<p class="sub" style="margin:0">No rooms yet.</p>')+'</div>')},
+reports:function(){var L=S.reps.map(function(x){var r=S.rooms.find(function(q){return q.id===x.roomId})||{};return '<div class="card"><div class="top2"><h2>'+esc(r.title||x.roomId)+'</h2><span class="tag">Host '+esc(r.hostName||'?')+'</span></div><p class="note">By @'+esc(x.un)+': '+esc(x.t)+'</p>'+(r.hostUid?'<button class="bk" data-a="blk" data-b="1" data-un="'+esc(r.hostUid)+'">Block host</button>':'')+'</div>'}).join('');
+return shell('reports','<div><h1>Reports</h1><p class="sub">Players report fake results or missing hosts here.</p></div>'+(L||'<div class="card"><p class="sub" style="margin:0">No reports.</p></div>'))},
+report:function(){var L=S.ledger.slice().sort(function(a,b){return b.ts-a.ts}).slice(0,60).map(function(x){return '<div class="card"><div class="top2"><h2>'+esc(x.title)+'</h2><span class="tag">'+x.players+' players</span></div><div class="stats">'+st('Collected',x.collected,1)+st('Prizes paid',x.prizesPaid,1)+st('Host',x.host,1)+st('Referral',x.referral,1)+st('Server reserve',x.serverReserve,1)+st('Your profit',x.owner,1)+'</div></div>'}).join('');
+return shell('report','<div><h1>Money report</h1><p class="sub">Room by room: where every rupee went</p></div>'+(L?'<div class="cards">'+L+'</div>':'<div class="card"><p class="sub" style="margin:0">No settled rooms yet.</p></div>'))},
+fees:function(){var f=S.fees;
+var mon=S.app&&S.app.moneyOn===true;
+return shell('fees','<div class="card"><h2>Money system: '+(mon?'ON':'OFF')+'</h2><p class="note">'+(mon?'Paid rooms, wallet and withdrawals are working.':'Launch mode: all rooms are free, no wallet, no withdrawals. The numbers below are saved for later and start working only when a payment server is added.')+'</p></div><div><h1>Fees and commission</h1><p class="sub">Change these and the whole app follows. No new deploy needed.</p></div><div class="card"><h2>Entry fee cut</h2><div class="grid">'+fld('f1','Flex cut from every entry fee (%)','number','',f.cutPercent)+'</div><h2>How the cut is shared (% of the cut)</h2><div class="grid">'+fld('f2','Host (%)','number','',f.hostPct)+fld('f3','Server reserve (%)','number','',f.serverPct)+fld('f4','Referral / promo code (%)','number','',f.refPct)+'</div><p class="note">You keep the rest of the cut. If a player has no promo code, the referral share also comes to you.</p><div class="card" style="background:var(--bg)"><b>Example: entry fee \u20b9100</b><p class="note" id="prev"></p></div><h2>Other</h2><div class="grid">'+fld('f5','Cashier commission on each withdrawal (%)','number','',f.cashierPercent)+fld('f6','Bonus can pay up to (% of entry fee)','number','',f.bonusUsePercent)+fld('f7','Minimum withdrawal (\u20b9)','number','',f.minWithdraw)+fld('f8','Maximum per withdrawal (\u20b9)','number','',f.maxWithdraw==null?0:f.maxWithdraw)+'</div><p class="note">New values apply from the next result or withdrawal. Rooms already created keep working.</p><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn" data-a="savefees">Save</button></div></div>')}
+};
+function prev(){var e=$('#prev');if(!e)return;var n=function(i){return +($('#'+i)||{}).value||0},c=100*n('f1')/100,h=c*n('f2')/100,s=c*n('f3')/100,r=c*n('f4')/100;e.textContent='Cut \u20b9'+fm(c)+'. Prize pool \u20b9'+fm(100-c)+'. Host \u20b9'+fm(h)+', server \u20b9'+fm(s)+', referral \u20b9'+fm(r)+', you \u20b9'+fm(c-h-s-r)+'.'}
+function route(){var h=(location.hash||'').slice(1)||'dash';if(S.busy)return;
+if(!S.ready){$('#app').innerHTML='<p class="sub" style="padding:40px;text-align:center">Loading...</p>';return}
+if(!fbAuth.currentUser){$('#app').innerHTML=V.login();return}
+if(!S.base){$('#app').innerHTML='<p class="sub" style="padding:40px;text-align:center">Loading...</p>';return}
+if(!isAdmin()){$('#app').innerHTML=V.noaccess();return}
+if(!V[h]||h==='login'||h==='noaccess')h='dash';
+if(location.hash.slice(1)!==h)try{history.replaceState(null,'','#'+h)}catch(e){}
+document.title=(S.pend.length?'('+S.pend.length+') ':'')+'Flex Admin';
+$('#app').innerHTML=V[h]();if(h==='fees')prev()}
+function go(h){if(location.hash==='#'+h)route();else location.hash=h}
+function refresh(){var a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT'))return;route()}
+async function loadUser(id){var d=await getDoc(doc(fs,'users',id));if(!d.exists())return null;var u=Object.assign({id:d.id},d.data());var q=await getDocs(query(collection(fs,'users',id,'tx'),orderBy('ts','desc'),limit(10)));u.tx=q.docs.map(function(x){return x.data()});return u}
+async function loadStats(){try{var U0=collection(fs,'users');
+var r=await Promise.all([getAggregateFromServer(U0,{dep:sum('dep'),win:sum('win'),bon:sum('bon'),pro:sum('pro')}),getCountFromServer(query(U0,where('role','==','player'))),getCountFromServer(query(U0,where('role','==','host'))),getCountFromServer(query(U0,where('role','==','cashier'))),getCountFromServer(query(U0,where('role','==','admin'))),getCountFromServer(query(U0,where('blocked','==',true)))]);
+var a=r[0].data();S.st={dep:a.dep||0,win:a.win||0,bon:a.bon||0,pro:a.pro||0,players:r[1].data().count,hosts:r[2].data().count,cashiers:r[3].data().count,admins:r[4].data().count,blocked:r[5].data().count};route()}catch(e){console.error(e)}}
+async function act(b,fn,done){b.disabled=true;try{await fn();$('#modal').innerHTML='';if(done)await done();route()}catch(err){b.disabled=false;msg(emsg(err))}}
+document.addEventListener('click',async function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a,id=b.dataset.id,un=b.dataset.un;
+if(a==='go'){go(b.dataset.h);if(b.dataset.h==='dash')loadStats()}
+else if(a==='close'){if(e.target===b||b.classList.contains('btn'))$('#modal').innerHTML=''}
+else if(a==='stats'){b.disabled=true;await loadStats();b.disabled=false}
+else if(a==='login'){var idv=($('#u').value||'').trim(),pw=$('#pw').value;if(!idv||!pw)return msg('Enter username/UID and password.');
+b.disabled=true;S.busy=true;
+try{var em=/^\d{10}$/.test(idv)?(await call('resolveLogin',{id:idv})).email:idv.toLowerCase()+EMAIL;await signInWithEmailAndPassword(fbAuth,em,pw);S.busy=false;route()}catch(err){S.busy=false;msg(emsg(err))}
+b.disabled=false}
+else if(a==='logout'){await signOut(fbAuth);U=null;location.hash='dash'}
+else if(a==='copy'){try{navigator.clipboard.writeText(b.dataset.v)}catch(er){}b.textContent='Copied'}
+else if(a==='paid'){dlg('<h2>Mark as paid</h2><p class="note">Do this only after you sent the money by UPI.</p>'+fld('xn','Reference / UTR (optional)')+'<div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="paidok" data-id="'+id+'">Mark Paid</button></div>')}
+else if(a==='paidok'){act(b,function(){return call('adminProcessWithdrawal',{id:id,action:'paid',note:($('#xn').value||'').trim()})})}
+else if(a==='rej'){dlg('<h2>Reject withdrawal</h2><p class="note">The money goes back to the player wallet.</p>'+fld('xn','Reason (the player will see it)')+'<div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="rejok" data-id="'+id+'">Reject</button></div>')}
+else if(a==='rejok'){act(b,function(){return call('adminProcessWithdrawal',{id:id,action:'reject',note:($('#xn').value||'').trim()})})}
+else if(a==='search'){var q=($('#q').value||'').trim();if(!q)return msg('Type a username or UID.');b.disabled=true;U=null;
+try{var found=null,tries=[['un','==',q.toLowerCase()],['uid','==',q],['mobile','==',q]];
+for(var i=0;i<tries.length&&!found;i++){var r=await getDocs(query(collection(fs,'users'),where(tries[i][0],tries[i][1],tries[i][2]),limit(1)));if(!r.empty)found=r.docs[0].id}
+if(!found){b.disabled=false;return msg('No user found.')}
+U=await loadUser(found);route()}catch(err){b.disabled=false;msg(emsg(err))}}
+else if(a==='adj'){dlg('<h2>Adjust wallet</h2><div class="f"><label for="af">Balance</label><select id="af"><option value="dep">Deposit</option><option value="win">Winning</option><option value="bon">Bonus</option><option value="pro">Earnings</option></select></div>'+fld('am','Amount (use minus to remove)','number','Example: 50 or -50')+fld('xn','Reason')+'<div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="adjok">Save</button></div>')}
+else if(a==='adjok'){act(b,function(){return call('adminAdjustWallet',{id:U.un,field:$('#af').value,amount:+$('#am').value,reason:($('#xn').value||'').trim()})},async function(){U=await loadUser(U.id)})}
+else if(a==='hold'){b.disabled=true;try{await call('adminHoldUser',{id:b.dataset.un,hold:b.dataset.h==='1'});if(U&&U.un===b.dataset.un)U=await loadUser(U.id);route()}catch(err){b.disabled=false;dlg('<p class="sub">'+esc(emsg(err))+'</p><button class="btn" data-a="close">Close</button>')}}
+else if(a==='blk'){b.disabled=true;try{await call('adminBlockUser',{id:un,blocked:b.dataset.b==='1'});if(U&&U.un===un)U=await loadUser(U.id);route()}catch(err){b.disabled=false;dlg('<p class="sub">'+esc(emsg(err))+'</p><button class="btn" data-a="close">Close</button>')}}
+else if(a==='rolebtn'){dlg('<h2>Change role</h2><div class="f"><label for="xr">Role</label><select id="xr"><option value="player">Player</option><option value="host">Host</option><option value="cashier">Cashier (withdrawals only)</option><option value="admin">Admin</option></select></div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="roleok">Save</button></div>');$('#xr').value=U.role||'player'}
+else if(a==='roleok'){act(b,function(){return call('adminSetRole',{id:U.un,role:$('#xr').value})},async function(){U=await loadUser(U.id)})}
+else if(a==='addteam'){var tu=($('#tu').value||'').trim();if(!tu)return msg('Type the username or UID.');b.disabled=true;try{await call('adminSetRole',{id:tu,role:$('#tr').value});msg('Added.',true)}catch(err){msg(emsg(err))}b.disabled=false}
+else if(a==='remove'){dlg('<h2>Remove from team?</h2><p class="note">@'+esc(un)+' becomes a normal player again.</p><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="removeok" data-un="'+esc(un)+'">Remove</button></div>')}
+else if(a==='removeok'){act(b,function(){return call('adminSetRole',{id:un,role:'player'})})}
+else if(a==='settle'){dlg('<h2>Settle with @'+esc(un)+'</h2><p class="note">Write how much you paid him back (paid-out money plus commission).</p>'+fld('am','Amount paid (\u20b9)','number')+'<div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="settleok" data-un="'+esc(un)+'">Save</button></div>')}
+else if(a==='settleok'){act(b,function(){return call('adminSettleCashier',{id:un,amount:+$('#am').value})})}
+else if(a==='canc'){dlg('<h2>Cancel this room?</h2><p class="note">Every player gets the entry fee back in Deposit.</p>'+fld('xn','Reason (players will see it)')+'<div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Back</button><button class="btn" data-a="canok" data-id="'+id+'">Cancel room</button></div>')}
+else if(a==='canok'){act(b,function(){return call('adminCancelRoom',{roomId:id,reason:($('#xn').value||'').trim()})})}
+else if(a==='togglemoney'){var on=!(S.app&&S.app.moneyOn===true);if(!confirm(on?'Turn the money system ON? Paid rooms and withdrawals will start working.':'Turn the money system OFF? Paid rooms and withdrawals will stop.'))return;b.disabled=true;
+try{await call('adminSetMoney',{on:on})}catch(err){alert(emsg(err))}b.disabled=false}
+else if(a==='savefees'){var g=function(i){return +$('#'+i).value};b.disabled=true;
+try{await call('adminSetFees',{cutPercent:g('f1'),hostPct:g('f2'),serverPct:g('f3'),refPct:g('f4'),cashierPercent:g('f5'),bonusUsePercent:g('f6'),minWithdraw:g('f7'),maxWithdraw:g('f8')});msg('Saved. The app now uses these values.',true)}catch(err){msg(emsg(err))}b.disabled=false}
+});
+document.addEventListener('input',function(e){var t=e.target;if(t.id&&/^f[1-4]$/.test(t.id))prev()});
+window.addEventListener('hashchange',route);
+var unsubs=[];function fail(e){console.error(e)}
+function list(key,qs){S[key]=qs.docs.map(function(d){return Object.assign({id:d.id},d.data())});refresh()}
+onAuthStateChanged(fbAuth,function(user){unsubs.forEach(function(f){f()});unsubs=[];S.base=null;S.pend=[];S.hist=[];S.rooms=[];S.ledger=[];S.tot={};S.team=[];S.bl=[];S.st=null;
+if(user){var was=null;
+unsubs.push(onSnapshot(doc(fs,'users',user.uid),function(d){S.base=d.exists()?d.data():null;
+if(S.base&&(S.base.role==='admin'||S.base.role==='head')&&was!=='admin'&&was!=='head'){
+unsubs.push(onSnapshot(doc(fs,'config','fees'),function(x){S.fees=Object.assign({},DF,x.exists()?x.data():{});refresh()},fail));
+unsubs.push(onSnapshot(query(collection(fs,'rooms'),limit(200)),function(qs){list('rooms',qs)},fail));
+unsubs.push(onSnapshot(query(collection(fs,'reports'),orderBy('ts','desc'),limit(50)),function(qs){list('reps',qs)},fail));
+unsubs.push(onSnapshot(query(collection(fs,'users'),where('role','in',['host','cashier','admin','head'])),function(qs){list('team',qs)},fail));
+unsubs.push(onSnapshot(query(collection(fs,'users'),where('blocked','==',true),limit(100)),function(qs){list('bl',qs)},fail));
+loadStats()}
+was=S.base&&S.base.role;refresh()},fail))}
+S.ready=true;route()});
+route();
+})();
+</script>
+</body>
+</html>

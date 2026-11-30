@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flex</title>
+<style>
+:root{--bg:#F4F5FA;--card:#fff;--bd:#C9CEE4;--tx:#12162B;--mu:#4B5278;--ac:#D63A14;--on:#fff;--ok:#0B7A3E;--er:#B3261E;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1220;--card:#1A1F38;--bd:#3A4270;--tx:#F2F4FA;--mu:#B4BBD8;--ac:#FF5A36;--on:#0F1220;--ok:#5FD68F;--er:#FF8A80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1220;--card:#1A1F38;--bd:#3A4270;--tx:#F2F4FA;--mu:#B4BBD8;--ac:#FF5A36;--on:#0F1220;--ok:#5FD68F;--er:#FF8A80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,Arial,sans-serif;min-height:100vh}
+button,input{font:inherit}
+a{color:inherit;text-decoration:none}
+.logo{font-weight:900;letter-spacing:3px;color:var(--ac);font-size:26px}
+.auth{display:flex;flex-wrap:wrap;min-height:100vh}
+.brand{flex:1 1 320px;background:var(--card);padding:48px 40px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.brand .logo{font-size:52px;letter-spacing:6px}
+.brand p{margin:0;color:var(--mu);font-size:18px;max-width:360px}
+.formw{flex:1 1 420px;display:flex;align-items:center;justify-content:center;padding:32px 20px}
+.form{width:100%;max-width:520px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:30px}h2{margin:0;font-size:18px}
+.sub{margin:6px 0 0;color:var(--mu);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.f{display:flex;flex-direction:column;gap:6px}
+label{font-size:13px;color:var(--mu)}
+input[type=text],input[type=number],input[type=email],input[type=password],select{height:46px;padding:0 14px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:15px;width:100%}
+.btn{height:46px;padding:0 22px;border-radius:10px;border:0;background:var(--ac);color:var(--on);font-weight:700;font-size:15px;cursor:pointer}
+.btn.o{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.msg{min-height:20px;font-size:14px;color:var(--er)}.msg.ok{color:var(--ok)}
+.link{background:none;border:0;color:var(--ac);font-weight:700;cursor:pointer;padding:0}
+.eye{position:relative}.eye button{position:absolute;right:2px;bottom:0;height:46px;width:56px;background:none;border:0;color:var(--mu);cursor:pointer;font-size:13px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 24px;height:64px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+nav.tabs{display:flex;height:100%}
+nav.tabs a{display:flex;align-items:center;gap:8px;padding:0 16px;font-weight:600;color:var(--mu);border-bottom:3px solid transparent;height:100%}
+nav.tabs a.on{color:var(--ac);border-color:var(--ac)}
+.chip{font-size:13px;color:var(--mu);border:1px solid var(--bd);border-radius:20px;padding:7px 14px;white-space:nowrap}
+main{max-width:1100px;margin:0 auto;padding:32px 24px 40px;display:flex;flex-direction:column;gap:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px;text-align:left;color:var(--tx)}
+button.card{cursor:pointer;font:inherit}button.card:hover{border-color:var(--ac)}
+.card p{margin:0;color:var(--mu);line-height:1.5;font-size:15px}
+.acc{color:var(--ac);font-weight:700;font-size:14px}
+.tabs2{display:flex;gap:10px;flex-wrap:wrap}
+.pill{padding:10px 26px;border-radius:24px;border:1px solid var(--bd);background:none;color:var(--tx);font-weight:700;cursor:pointer}
+.pill.on{background:var(--ac);color:var(--on);border-color:var(--ac)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stats span{display:block;font-size:12px;color:var(--mu)}.stats b{font-size:16px}
+.acts{display:flex;gap:10px}.acts .btn{flex:1}
+.row{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--bd);font-size:15px}
+.row span:first-child{color:var(--mu)}
+.crumb{font-size:14px;color:var(--mu)}
+.two{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.two>.card:first-child{flex:1 1 280px}.two>.card:last-child{flex:2 1 440px}
+.av{width:90px;height:90px;border-radius:50%;background:var(--ac);color:var(--on);display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;align-self:center}
+.big{font-size:40px;font-weight:800}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.dlg{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:24px;max-width:460px;width:100%;display:flex;flex-direction:column;gap:12px}
+.dlg ol{margin:0;padding-left:20px;color:var(--mu);line-height:1.7;font-size:15px}
+.tg{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--bd)}
+.tg input{width:22px;height:22px;accent-color:var(--ac)}
+.note{font-size:12px;color:var(--mu)}
+@media (max-width:720px){
+ header.top{padding:0 16px}
+ nav.tabs{position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:var(--card);border-top:1px solid var(--bd);z-index:6}
+ nav.tabs a{flex:1;flex-direction:column;justify-content:center;gap:3px;font-size:12px;padding:0;border-bottom:0}
+ nav.tabs a.on{border:0}
+ main{padding:20px 16px 110px}
+ .brand{padding:28px 24px}.brand .logo{font-size:40px}
+}
+.lg{display:flex;align-items:center;gap:8px}.lg svg{width:1em;height:1em}.qr{border:2px dashed var(--bd);border-radius:12px;padding:20px;text-align:center;color:var(--mu);font-size:14px}.chips{display:flex;gap:8px;flex-wrap:wrap}.bk{background:none;border:1px solid var(--bd);color:var(--tx);border-radius:10px;height:40px;padding:0 14px;font-weight:700;cursor:pointer}.wb{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px}.wb div{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:12px}.wb span{display:block;font-size:12px;color:var(--mu)}.wb b{font-size:20px}@media (max-width:720px){.chip{display:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updatePassword} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,collection,onSnapshot,updateDoc,addDoc,query,orderBy,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {makeCall} from "./api.js";
+const firebaseConfig={apiKey:"AIzaSyBni2uAapPjrpAUMFo1ZRCbbI9PEk_hay4",authDomain:"flex-5ebf4.firebaseapp.com",projectId:"flex-5ebf4",storageBucket:"flex-5ebf4.firebasestorage.app",messagingSenderId:"431927423811",appId:"1:431927423811:web:518e7a087d55a57c2f35f6"};
+const fbApp=initializeApp(firebaseConfig),fbAuth=getAuth(fbApp),fs=getFirestore(fbApp);
+const call=makeCall(fbAuth,fs);
+(function(){
+var db={settings:{sound:true,notif:true}};
+try{var _s=JSON.parse(localStorage.getItem('flex_settings'));if(_s)db.settings=_s}catch(e){}
+function save(){try{localStorage.setItem('flex_settings',JSON.stringify(db.settings))}catch(e){}}
+var S={stats:null,app:{},base:null,u:null,tx:[],joins:[],notifs:[],tickets:[],refs:[],rooms:[],ready:false,busy:false};
+function me(){return S.u}
+var TOP={},LV=[['Bronze',0],['Silver',50],['Gold',150],['Platinum',400],['Diamond',800],['Heroic',1500],['Grandmaster',3000]];
+function lvl(p){var c=LV[0],n=null;for(var i=0;i<LV.length;i++){if(p>=LV[i][1]){c=LV[i];n=LV[i+1]?LV[i+1][1]:null}}return{n:c[0],next:n}}
+function hstar(x){return x.count?(x.sum/x.count).toFixed(1)+'★ ('+x.count+')':'New'}
+function sc(u){var p=0,k=0,m=0;(u.joined||[]).forEach(function(j){if(j.done&&j.res){p+=j.res.pts||0;k+=j.res.kills||0;m++}});var L=lvl(p);return '<div class="card"><h2>Level: '+L.n+'</h2><div class="stats"><div><span>Points</span><b>'+p+'</b></div><div><span>Matches</span><b>'+m+'</b></div><div><span>Kills</span><b>'+k+'</b></div></div><p class="note">'+(L.next?(L.next-p)+' more points for the next level.':'Top level reached.')+'</p></div>'}
+function sync(){if(S.syncing||!S.stats||!S.joins)return;var need=S.joins.some(function(j){return j.done&&j.res&&(S.stats.rooms||[]).indexOf(j.key)<0});if(!need)return;S.syncing=true;call('syncStats').catch(function(){}).then(function(){S.syncing=false})}
+function hostDlg(p){$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-label="Host"><h2>'+esc(p.name)+'</h2><p class="sub">Host UID '+esc(p.hostUid)+'</p><div class="stats"><div><span>Rating</span><b>'+hstar(p)+'</b></div><div><span>Rooms hosted</span><b>'+p.hosted+'</b></div><div><span>Completed</span><b>'+p.completed+'</b></div></div>'+(p.recent.length?p.recent.map(function(r){var jd=me().joined.some(function(x){return x.key===r.id});return '<div class="row"><span>'+esc(r.title)+'<br><small>'+esc(r.status)+' · '+r.joined+'/'+r.max+' joined</small></span>'+(r.status==='Open'&&!jd&&r.joined<r.max?'<button class="btn" data-a="join" data-id="'+esc(r.id)+'">Join</button>':(jd?'<span>Joined</span>':''))+'</div>'}).join(''):'')+'<button class="btn" data-a="close">Close</button></div></div>'}
+function rateDlg(room){$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-label="Rate host"><h2>Rate this host</h2><p class="sub">Was the room on time and the result fair?</p><div class="tabs2">'+[1,2,3,4,5].map(function(v){return '<button class="pill" data-a="star" data-v="'+v+'">'+v+'★</button>'}).join('')+'</div><input type="hidden" id="stv" value="0"><div class="f"><input id="rtx" maxlength="200" placeholder="Comment (optional)"></div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="rateok" data-id="'+esc(room)+'">Submit</button></div></div></div>'}
+function repDlg(room){$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-label="Report"><h2>Report this match</h2><p class="sub">Fake result, host did not show up, or anything unfair. The admin will check.</p><div class="f"><textarea id="rpx" maxlength="300" placeholder="What went wrong?"></textarea></div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="repok" data-id="'+esc(room)+'">Send</button></div></div></div>'}
+
+function rebuild(){S.u=S.base?Object.assign({},S.base,{tx:S.tx,joined:S.joins,notifs:S.notifs,tickets:S.tickets,refs:S.refs}):null}
+var EMAIL='@flexplayers.app';
+function emsg(e){var c=(e&&e.code)||'';if(c==='auth/email-already-in-use')return 'That username is taken.';if(c==='auth/weak-password')return 'Password must be at least 6 characters.';if(c==='auth/invalid-credential'||c==='auth/user-not-found'||c==='auth/wrong-password'||c==='functions/not-found')return 'Wrong username/UID or password.';if(c==='auth/too-many-requests')return 'Too many attempts. Try again later.';if(c==='auth/network-request-failed')return 'No internet connection.';return (e&&e.message&&c.indexOf('functions/')===0)?e.message:'Something went wrong. Please try again.'}
+function info(t){$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true"><p class="sub">'+esc(t)+'</p><button class="btn" data-a="close">Close</button></div></div>'}
+function markRead(){setTimeout(function(){var cu=fbAuth.currentUser;if(!cu)return;S.notifs.filter(function(n){return !n.r}).forEach(function(n){updateDoc(doc(fs,'users',cu.uid,'notifs',n.id),{r:true}).catch(function(){})})},0)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var $=function(s){return document.querySelector(s)};
+var MODES={survival:['Survival','Last player or team standing wins. The safe zone shrinks, so every fight counts.'],br:['Battle Royale','Full-map match. Points come from your final placement and your kills.'],cs:['CS (Clash Squad)','Short round-based fights on a small map. Win more rounds than the other team.']};
+var FMTS=['Solo','Duo','Squad'];
+var mode=null,fmt='Squad';
+var MARK='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>';
+var ICON={Game:'<rect x="3" y="7" width="18" height="10" rx="4"/><path d="M8 10v4M6 12h4M16 11h.01M18 13h.01"/>',Wallet:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12h5M3 10h14"/>',Settings:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',Profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',Matches:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',Bell:'<path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4"/>'};
+function ico(n){return '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">'+ICON[n]+'</svg>'}
+function field(id,l,ph,t){return '<div class="f"><label for="'+id+'">'+l+'</label><input id="'+id+'" type="'+(t||'text')+'" placeholder="'+ph+'" autocomplete="off"></div>'}
+function shell(tab,inner){var u=me();var nc=(u.notifs||[]).filter(function(x){return !x.r}).length;var t=['Game','Matches','Top','Settings','Profile'].map(function(n){return '<a href="#'+n.toLowerCase()+'" class="'+(n===tab?'on':'')+'">'+ico(n==='Top'?'Wallet':n)+n+'</a>'}).join('');
+return '<header class="top"><div style="display:flex;align-items:center;gap:12px">'+(location.hash==='#game'?'':'<button class="bk" data-a="back" aria-label="Go back">← Back</button>')+'<span class="logo lg">'+MARK+'FLEX</span></div><nav class="tabs" aria-label="Main">'+t+'</nav><div style="display:flex;align-items:center;gap:10px"><button class="bk" data-a="go" data-h="notifs" aria-label="Notifications ('+nc+' unread)" style="display:flex;align-items:center;gap:6px">'+ico('Bell')+(nc?'<b style="color:var(--ac)">'+nc+'</b>':'')+'</button><span class="chip">UID '+esc(u.uid)+'</span></div></header><main>'+(u.hold?'<div class="card"><h2>Account on hold</h2><p class="sub">You can look around, but you cannot join, rate or report until the admin clears your account. Open Settings, then Support, and write to the admin with your proof.</p></div>':'')+inner+'</main>'}
+function auth(t,s,form,foot){return '<div class="auth"><div class="brand"><div class="logo lg">'+MARK+'FLEX</div><p>Custom room tournaments in one place. Join a room, play, win.</p></div><div class="formw"><div class="form">'+(location.hash==='#signup'||location.hash==='#forgot'?'<div><button class="bk" data-a="back">← Back</button></div>':'')+'<div><h1>'+t+'</h1><p class="sub">'+s+'</p></div>'+form+'<div class="msg" id="msg" role="alert"></div>'+foot+'</div></div></div>'}
+function msg(t,ok){var m=$('#msg');if(m){m.textContent=t;m.className='msg'+(ok?' ok':'')}}
+function pwField(){return '<div class="f eye"><label for="pw">Password</label><input id="pw" type="password" placeholder="Password" autocomplete="off"><button type="button" data-a="eye" aria-label="Show or hide password">Show</button></div>'}
+function ROOMS(m,f){return S.rooms.filter(function(r){return r.mode===MODES[m][0]&&r.fmt===f})}
+function fm(x){return String(Math.round((+x||0)*100)/100)}
+var V={
+signup:function(){var f=[['n','Full Name','Player name'],['un','Username','Choose a username'],['a','Age','13 or above','number'],['m','Mobile Number','10-digit number','text'],['g','Gmail ID','name@gmail.com','email'],['gi','Game ID','In-game player ID'],['p','Promo Code (Optional)','Optional']];
+var gh='<div class="f"><label for="gn">Game Name</label><select id="gn"><option>Free Fire</option></select></div>';
+return auth('Create your player account','All fields are required except Promo Code.','<div class="grid">'+[f[0],f[1]].map(function(x){return field.apply(null,x)}).join('')+field('gi','Game ID','In-game player ID')+field('nick','In-game Nickname','Your Free Fire name')+gh+field('p','Promo Code (Optional)','Optional')+'</div>'+pwField()+'<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" id="gc" style="margin-top:3px"> I confirm that I am 18 years or older.</label><button class="btn" data-a="signup" style="height:50px">Continue</button>','<p class="sub" style="text-align:center">Already have an account? <button class="link" data-a="go" data-h="login">Login</button></p>')},
+login:function(){return auth('Welcome back','Login to your Flex account.',field('u','Username / User ID','Username or 10-digit UID')+pwField()+'<button class="btn" data-a="login" style="height:50px">Login</button>','<p class="sub" style="text-align:center"><button class="link" data-a="go" data-h="forgot">Forgot password?</button></p><p class="sub" style="text-align:center">New here? <button class="link" data-a="go" data-h="signup">Sign Up</button></p>')},
+game:function(){return shell('Game','<div><h1>Tournaments</h1><p class="sub">Choose a format.</p></div><div class="cards">'+Object.keys(MODES).map(function(k){return '<button class="card" data-a="mode" data-k="'+k+'"><h2>'+MODES[k][0]+'</h2><p>'+MODES[k][1]+'</p><span class="acc">Solo · Duo · Squad →</span></button>'}).join('')+'</div>')},
+rooms:function(){var u=me();
+var L=ROOMS(mode,fmt).map(function(R){var done=u.joined.some(function(x){return x.key===R.id}),full=(R.joined||0)>=R.max;
+return '<div class="card"><h2>'+esc(R.title)+'</h2><div class="stats"><div><span>Total Matches</span><b>'+(R.total||0)+'</b></div><div><span>Watching</span><b>'+(R.watching||0)+'</b></div><div><span>Joined</span><b>'+(R.joined||0)+'/'+R.max+'</b></div><div><span>Entry</span><b>Free</b></div></div><p class="note">Host: <button class="link" data-a="host" data-id="'+esc(R.hostId||'')+'">'+esc(R.hostName||'Host')+'</button> · UID '+esc(R.hostUid||'-')+(R.minPts?' · Min points: '+R.minPts:'')+'</p><p class="note">'+(R.start?'Starts: '+fdt(R.start):'')+(R.resultBy?' · Result by: '+fdt(R.resultBy):'')+'</p><div class="acts"><button class="btn" data-a="join" data-id="'+esc(R.id)+'" '+((full||done)?'disabled':'')+'>'+(done?'Joined':full?'Full':'Join')+'</button><button class="btn o" data-a="rules" data-id="'+esc(R.id)+'">Rules</button></div></div>'}).join('');
+return shell('Game','<div class="crumb"><button class="link" data-a="go" data-h="game">Game</button> › '+MODES[mode][0]+'</div><div><h1>'+MODES[mode][0]+'</h1><p class="sub">Custom rooms · '+fmt+'</p></div><div class="tabs2" role="tablist">'+FMTS.map(function(f){return '<button class="pill '+(f===fmt?'on':'')+'" data-a="fmt" data-f="'+f+'">'+f+'</button>'}).join('')+'</div>'+(L?'<div class="cards">'+L+'</div>':'<p class="sub">No rooms available right now. New rooms will appear here when a host adds them.</p>'))},
+profile:function(){var u=me();var refs=u.refs||[];var rl=refs.length?refs.map(function(r){return '<div class="row"><span>'+esc(r.un)+' · '+esc(r.name)+'</span><span>'+esc(r.at||'')+'</span></div>'}).join(''):'<p class="sub">No one has used your code yet.</p>';var jm=u.joined.length?u.joined.map(function(j){return '<div class="row"><span>'+esc(j.title)+'</span><span>'+esc(j.at)+'</span></div>'}).join(''):'<p class="sub">No matches joined yet.</p>';
+return shell('Profile','<div><h1>Profile</h1><p class="sub">Your player card</p></div><div class="two"><div class="card"><div class="av">'+esc(u.name.charAt(0).toUpperCase())+'</div><h2 style="text-align:center">'+esc(u.name)+'</h2><div class="sub" style="text-align:center">UID '+esc(u.uid)+'</div></div><div class="card"><div class="row"><span>Name</span><span>'+esc(u.name)+'</span></div><div class="row"><span>UID</span><span>'+esc(u.uid)+'</span></div><div class="row"><span>Game Name</span><span>'+esc(u.gn)+'</span></div><div class="row"><span>Game ID</span><span>'+esc(u.gi)+'</span></div><div class="row"><span>Joined Matches</span><span>'+u.joined.length+'</span></div></div></div>'+sc(u)+'<div class="card"><h2>Invite code</h2><div class="big" style="font-size:28px">'+esc(u.pc)+'</div><div class="acts"><button class="btn o" data-a="copy">Copy code</button></div><p class="sub">Used by '+refs.length+' player(s)</p>'+rl+'</div><div class="card"><h2>Joined matches</h2>'+jm+'</div>')},
+wallet:function(){var wt=0,wm=0,bt=0,pe=0,mo=new Date().getMonth(),yr=new Date().getFullYear();var u=me();u.tx.forEach(function(t){if(t.k==='Withdrawn'){wt-=t.a;if(t.ts){var dd=new Date(t.ts);if(dd.getMonth()===mo&&dd.getFullYear()===yr)wm-=t.a}}if(t.k==='Bonus')bt+=t.a;if(t.k==='Promo'||t.k==='Referral'||t.k==='Host earning')pe+=t.a});var tx=u.tx.length?u.tx.slice().reverse().map(function(t){return '<div class="row"><span>'+esc(t.k)+' · '+esc(t.at)+'</span><span>'+(t.a<0?'-':'+')+'₹'+fm(Math.abs(t.a))+'</span></div>'}).join(''):'<p class="sub">No transactions yet.</p>';
+return shell('Wallet','<div><h1>Wallet</h1><p class="sub">Balance and transactions</p></div><div class="two"><div class="card"><span class="sub">Total balance</span><div class="big">₹'+fm(u.dep+u.win+u.bon+u.pro)+'</div><div class="wb"><div><span>Deposit</span><b>₹'+fm(u.dep)+'</b></div><div><span>Winning</span><b>₹'+fm(u.win)+'</b></div><div><span>Bonus</span><b>₹'+fm(u.bon)+'</b></div><div><span>Earnings</span><b>₹'+fm(u.pro)+'</b></div></div><div class="wb"><div><span>Total withdrawn</span><b>₹'+wt+'</b></div><div><span>Earnings received</span><b>₹'+fm(pe)+'</b></div><div><span>Bonus received</span><b>₹'+bt+'</b></div></div><div class="acts" style="margin-top:8px"><button class="btn" data-a="add">Add Money</button><button class="btn o" data-a="wd">Withdraw</button></div><div class="msg ok" role="status">'+(function(){var m=WM;WM='';return esc(m)})()+'</div><p class="note">Deposit: money you add; used to join matches. Winning: prize money, withdrawable. Earnings: promo-code and host commission, withdrawable. Bonus: covers up to 10% of an entry fee, not withdrawable.</p></div><div class="card"><h2>Transaction history</h2>'+tx+'</div></div>')},
+edit:function(){var u=me();var fv=function(id,l,v,t,d){return '<div class="f"><label for="'+id+'">'+l+'</label><input id="'+id+'" type="'+(t||'text')+'" value="'+esc(v)+'" autocomplete="off"'+(d?' disabled':'')+'></div>'};
+return shell('Settings','<div><h1>Edit Profile</h1><p class="sub">Update your details and save.</p></div><div class="card"><div class="grid">'+fv('eu','UID (cannot be changed)',u.uid,'text',1)+fv('eun','Username',u.un,'text',1)+fv('en','Full Name',u.name)+'<div class="f"><label for="egn">Game Name</label><select id="egn"><option>Free Fire</option></select></div>'+fv('egi','Game ID',u.gi)+fv('enick','In-game Nickname',u.nick||'')+'<div class="f"><label for="epw">New Password</label><input id="epw" type="password" placeholder="Leave blank to keep current" autocomplete="off"></div></div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="back">Cancel</button><button class="btn" data-a="saveprof">Save</button></div></div>')},
+top:function(){var T=TOP;if(!T.on){T.on=1;Promise.all([call('topPlayers'),call('topHosts')]).then(function(r){T.p=r[0];T.h=r[1];route(true)}).catch(function(){T.p=T.p||[];T.h=T.h||[];route(true)})}
+var P=(T.p||[]).map(function(x,i){return '<div class="row"><span>#'+(i+1)+' '+esc(x.name)+' · '+lvl(x.pts).n+'</span><span>'+x.pts+' pts · '+x.played+' matches</span></div>'}).join('')||'<p class="sub">No results yet.</p>';
+var H=(T.h||[]).map(function(x){return '<div class="row"><button class="link" data-a="host" data-id="'+esc(x.id)+'">'+esc(x.name)+'</button><span>'+hstar(x)+'</span></div>'}).join('')||'<p class="sub">No rated hosts yet.</p>';
+return shell('Top','<div><h1>Top</h1><p class="sub">Best players and hosts</p></div><div class="card"><h2>Find a host</h2><div class="f"><input id="hq" inputmode="numeric" placeholder="Host UID"></div><div class="msg" id="msg" role="alert"></div><button class="btn" data-a="hfind">Search</button></div><div class="card"><h2>Top hosts</h2>'+H+'</div><div class="card"><h2>Top players</h2>'+P+'</div>')},
+matches:function(){var u=me();var L=u.joined.length?u.joined.map(function(j,k){var d=j.done;return '<div class="card"><h2>'+esc(j.title)+'</h2><div class="stats"><div><span>Status</span><b>'+(j.cancelled?'Cancelled':d?'Completed':'Upcoming')+'</b></div><div><span>Host</span><b>'+esc(j.hn||'-')+'</b></div><div><span>Joined on</span><b>'+esc(j.at)+'</b></div><div><span>Room ID</span><b>'+esc(j.rid||'Not published yet')+'</b></div><div><span>Password</span><b>'+esc(j.rpw||'Not published yet')+'</b></div></div>'+(d?'<div class="stats"><div><span>Rank</span><b>#'+j.res.rank+'</b></div><div><span>Kills</span><b>'+j.res.kills+'</b></div><div><span>Points</span><b>'+(j.res.pts||0)+'</b></div><div><span>Won</span><b>₹'+j.res.win+'</b></div></div><p class="note">'+(j.res.pp||0)+' placement points + '+(j.res.kpts!=null?j.res.kpts:j.res.kills)+' kill points</p>'+(j.res.board?'<button class="btn o" data-a="lb" data-k="'+k+'">Leaderboard</button>':'')+'<div class="acts"><button class="btn o" data-a="rate" data-id="'+esc(j.key)+'">Rate host</button><button class="btn o" data-a="report" data-id="'+esc(j.key)+'">Report</button></div>':'<p class="note">Result will appear here after the host publishes it.</p>')+'</div>'}).reverse().join(''):'<p class="sub">You have not joined any match yet.</p>';
+return shell('Matches','<div><h1>My Matches</h1><p class="sub">Room ID, password and results</p></div><div class="cards">'+L+'</div><p class="note">The host shares the Room ID and password just before the match starts. Results and winnings are posted after the match.</p>')},
+notifs:function(){var u=me();var L=u.notifs.length?u.notifs.map(function(n){return '<div class="row"><span style="color:var(--tx)">'+(n.r?'':'<b style="color:var(--ac)">● </b>')+esc(n.t)+'</span><span>'+esc(n.at)+'</span></div>'}).join(''):'<p class="sub">No notifications yet.</p>';markRead();
+return shell('Notifications','<div><h1>Notifications</h1><p class="sub">Latest updates</p></div><div class="card">'+L+'</div>')},
+forgot:function(){return auth('Reset password','Enter your details to set a new password.',field('fu','Username / User ID','Username or 10-digit UID')+field('fg','Registered Gmail ID','name@gmail.com','email')+field('fm','Registered Mobile Number','10-digit number')+'<div class="f"><label for="fp">New Password</label><input id="fp" type="password" placeholder="New password" autocomplete="off"></div><button class="btn" data-a="reset" style="height:50px">Reset Password</button>','')},
+support:function(){var u=me();var faq=[['How do I join a match?','Open Game, pick a format and a room, then tap Join. The entry fee is taken from your wallet.'],['Where is my Room ID?','Open My Matches. The Room ID and password are shown there.'],['How do I withdraw?','Only Winning balance can be withdrawn. Open Wallet and tap Withdraw.'],['Can I change my UID?','No. Your UID is permanent.']];
+var tk=u.tickets.length?u.tickets.slice().reverse().map(function(t){return '<div class="row"><span style="color:var(--tx)">'+esc(t.t)+'</span><span>'+esc(t.at)+'</span></div>'}).join(''):'<p class="sub">No messages sent yet.</p>';
+return shell('Settings','<div><h1>Support</h1><p class="sub">Help and FAQ</p></div><div class="two"><div class="card"><h2>FAQ</h2>'+faq.map(function(f){return '<details style="padding:10px 0;border-bottom:1px solid var(--bd)"><summary style="cursor:pointer;font-weight:600">'+f[0]+'</summary><p style="margin-top:8px">'+f[1]+'</p></details>'}).join('')+'</div><div class="card"><h2>Contact us</h2>'+field('tm','Your message','Describe your problem')+'<button class="btn" data-a="ticket">Send</button><div class="msg" id="msg" role="alert"></div><h2>Your messages</h2>'+tk+'<p class="note">Email: [support email]</p></div></div>')},
+terms:function(){return shell('Settings','<div><h1>Terms of Use</h1><p class="sub">Draft text. Replace it with your reviewed legal terms.</p></div><div class="card"><p>1. You must meet the minimum age required by law.</p><p>2. One account per person. Your UID is permanent.</p><p>3. Cheating, hacks and teaming lead to a ban.</p><p>4. Deposit balance cannot be withdrawn. Only Winning balance can be withdrawn.</p><p>5. Host decisions on match results are final.</p></div>')},
+privacy:function(){return shell('Settings','<div><h1>Privacy Policy</h1><p class="sub">Draft text. Replace it with your reviewed policy.</p></div><div class="card"><p>1. We store only your name, username, age, Game ID and match history. We do not ask for your phone number or email.</p><p>2. We use them to run your account and matches. Flex is for players aged 18 and above.</p><p>3. We do not sell your data.</p><p>4. You can edit your details in Settings, Edit Profile.</p></div>')},
+settings:function(){var s=db.settings||{sound:true,notif:true,light:false};return shell('Settings','<div><h1>Settings</h1><p class="sub">App preferences</p></div><div class="card"><button class="btn" data-a="go" data-h="edit" style="align-self:flex-start">Edit Profile</button><div class="tg"><label for="s1" style="font-size:15px;color:var(--tx)">Sound</label><input id="s1" type="checkbox" data-a="tog" data-k="sound" '+(s.sound?'checked':'')+'></div><div class="tg"><label for="s2" style="font-size:15px;color:var(--tx)">Notifications</label><input id="s2" type="checkbox" data-a="tog" data-k="notif" '+(s.notif?'checked':'')+'></div><button class="row" data-a="go" data-h="support" style="background:none;border:0;border-bottom:1px solid var(--bd);color:var(--tx);cursor:pointer;width:100%"><span>Support</span><span>Help and FAQ ›</span></button><button class="row" data-a="go" data-h="terms" style="background:none;border:0;border-bottom:1px solid var(--bd);color:var(--tx);cursor:pointer;width:100%"><span>Terms of Use</span><span>›</span></button><button class="row" data-a="go" data-h="privacy" style="background:none;border:0;border-bottom:1px solid var(--bd);color:var(--tx);cursor:pointer;width:100%"><span>Privacy Policy</span><span>›</span></button><button class="btn o" data-a="logout" style="margin-top:8px">Logout</button></div>')}
+};
+function route(keep){var h=(location.hash||'').slice(1)||'login';if(S.busy)return;
+if(!S.ready){$('#app').innerHTML='<p class="sub" style="padding:40px;text-align:center">Loading...</p>';return}
+var u=me();
+if(fbAuth.currentUser&&!u){$('#app').innerHTML='<p class="sub" style="padding:40px;text-align:center">Setting up your account...<br><br><button class="btn o" data-a="logout">Logout</button></p>';return}
+if(!u&&h!=='login'&&h!=='signup'&&h!=='forgot')h='login';
+if(u&&(h==='login'||h==='signup'||h==='forgot'))h='game';
+if(h==='rooms'&&!mode)h='game';
+if(h==='wallet')h='game';
+if(!V[h])h='login';
+if(location.hash.slice(1)!==h)try{history.replaceState(null,'','#'+h)}catch(e){}
+if(ST.length>1&&ST[ST.length-2]===h)ST.pop();else if(ST[ST.length-1]!==h)ST.push(h);
+$('#app').innerHTML=V[h]();if(!keep)window.scrollTo(0,0)}
+function go(h){if(location.hash==='#'+h)route();else location.hash=h}
+function fdt(v){try{return new Date(v).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}catch(e){return esc(v)}}
+function now(){return new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short'})}
+function refresh(){sync();var h=(location.hash||'').slice(1);if((h==='edit'||h==='support')&&S.u)return;route(true)}
+var WM='',BONUS={},GATEWAY=false,PP=[12,9,8,7,6,5,4,3,2,1],ST=[];
+function payDlg(k){var add=k==='add';$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-label="'+(add?'Add money':'Withdraw')+'"><h2>'+(add?'Add money':'Withdraw')+'</h2>'+field('amt','Amount (₹)','Enter amount','number')+(add?'<div class="chips">'+[100,200,500,1000].map(function(v){return '<button class="pill" data-a="chip" data-v="'+v+'">₹'+v+'</button>'}).join('')+'</div>'+field('bc','Bonus code (optional)','Skip if you have none')+'<div class="qr">Payment QR will appear here once a payment gateway is connected.</div>':field('upi','UPI ID','name@bank')+'<p class="note">Only Winning and Earnings balance can be withdrawn.</p>')+'<div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="'+(add?'payok':'wdok')+'">'+(add?'Pay':'Withdraw')+'</button></div></div></div>'}
+document.addEventListener('click',async function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a,u=me();
+if(a==='go')go(b.dataset.h);
+else if(a==='back'){if($('#modal').innerHTML)$('#modal').innerHTML='';else if(ST.length>1)history.back();else go('game')}
+else if(a==='eye'){var i=$('#pw');i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Show':'Hide'}
+else if(a==='signup'){var v=function(id){return ($('#'+id).value||'').trim()};
+var d={name:v('n'),un:v('un'),gc:$('#gc')&&$('#gc').checked,gi:v('gi'),nick:v('nick'),gn:v('gn'),p:v('p'),pw:$('#pw').value};
+if(!d.name||!d.un||!d.gi||!d.nick||!d.gn||!d.pw)return msg('Please fill all required fields.');
+if(!d.gc)return msg('Flex is only for players aged 18 or older. Please confirm to continue.');
+if(!/^[a-zA-Z0-9_]{3,20}$/.test(d.un))return msg('Username: 3 to 20 letters, numbers or underscore.');
+if(d.pw.length<6)return msg('Password must be at least 6 characters.');
+b.disabled=true;S.busy=true;
+try{var cr=await createUserWithEmailAndPassword(fbAuth,d.un.toLowerCase()+EMAIL,d.pw);
+try{await call('completeSignup',{name:d.name,un:d.un,ok18:d.gc,gi:d.gi,nick:d.nick,gn:d.gn,promo:d.p})}catch(err){try{await cr.user.delete()}catch(x2){}throw err}
+S.busy=false;go('game')}catch(err){S.busy=false;msg(emsg(err))}
+b.disabled=false}
+else if(a==='login'){var idv=($('#u').value||'').trim(),pw=$('#pw').value;if(!idv||!pw)return msg('Enter username/UID and password.');
+b.disabled=true;S.busy=true;
+try{var em=/^\d{10}$/.test(idv)?(await call('resolveLogin',{id:idv})).email:idv.toLowerCase()+EMAIL;await signInWithEmailAndPassword(fbAuth,em,pw);S.busy=false;go('game')}catch(err){S.busy=false;msg(emsg(err))}
+b.disabled=false}
+else if(a==='mode'){mode=b.dataset.k;go('rooms')}
+else if(a==='fmt'){fmt=b.dataset.f;route()}
+else if(a==='join'){var R=S.rooms.find(function(x){return x.id===b.dataset.id});if(!R)return;b.disabled=true;
+try{await call('joinRoom',{roomId:R.id})}catch(err){b.disabled=false;if(err.message==='Not enough balance.'){$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-label="Not enough balance"><h2>Not enough balance</h2><p class="sub">Entry fee is \u20b9'+R.fee+'. Add money to your wallet to join.</p><div class="acts"><button class="btn o" data-a="close">Close</button><button class="btn" data-a="gowallet">Add Money</button></div></div></div>'}else info(emsg(err))}}
+else if(a==='gowallet'){$('#modal').innerHTML='';go('wallet')}
+else if(a==='rules'){var RM=ROOMS(mode,fmt).find(function(x){return x.id===b.dataset.id});if(!RM)return;$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-label="Rules"><h2>'+esc(RM.title)+' rules</h2><ol>'+(RM.rules||[]).map(function(r){return '<li>'+esc(r)+'</li>'}).join('')+'</ol><h2>Points and prize</h2><p class="note" style="font-size:14px;line-height:1.6">Placement points: '+(RM.pp&&RM.pp.length?RM.pp:PP).map(function(p,i){return '#'+(i+1)+': '+p}).join(', ')+'. Other ranks: 0. Each kill: '+(RM.kp!=null?RM.kp:1)+' point(s). Prize = total points x \u20b9'+RM.pv+' per point.</p><button class="btn" data-a="close">Close</button></div></div>'}
+else if(a==='host'){try{hostDlg(await call('hostProfile',{id:b.dataset.id}))}catch(err){info(emsg(err))}}
+else if(a==='hfind'){var hq=($('#hq').value||'').trim();if(!hq)return msg('Enter the host UID.');try{hostDlg(await call('findHost',{uid:hq}))}catch(err){msg('Host not found.')}}
+else if(a==='rate'){rateDlg(b.dataset.id)}
+else if(a==='star'){$('#stv').value=b.dataset.v;document.querySelectorAll('[data-a=star]').forEach(function(x){x.classList.toggle('on',+x.dataset.v<=+b.dataset.v)})}
+else if(a==='rateok'){var sv=+$('#stv').value;if(!(sv>=1))return msg('Choose the stars first.');b.disabled=true;try{await call('rateHost',{roomId:b.dataset.id,stars:sv,text:$('#rtx').value});TOP={};$('#modal').innerHTML='';info('Thanks! Your rating is saved.')}catch(err){b.disabled=false;msg(emsg(err))}}
+else if(a==='report'){repDlg(b.dataset.id)}
+else if(a==='repok'){if(!($('#rpx').value||'').trim())return msg('Write what went wrong.');b.disabled=true;try{await call('reportRoom',{roomId:b.dataset.id,text:$('#rpx').value});$('#modal').innerHTML='';info('Report sent to the admin.')}catch(err){b.disabled=false;msg(emsg(err))}}
+else if(a==='close'){if(e.target===b||b.classList.contains('btn'))$('#modal').innerHTML=''}
+else if(a==='add'||a==='wd')payDlg(a);
+else if(a==='chip')$('#amt').value=b.dataset.v;
+else if(a==='copy'){try{navigator.clipboard.writeText(u.pc)}catch(er){}b.textContent='Copied'}
+else if(a==='payok'){return msg('Payment gateway is not connected yet.')}
+else if(a==='wdok'){var x2=Math.floor(+$('#amt').value),up=($('#upi').value||'').trim();if(!(x2>0))return msg('Enter a valid amount.');if(x2>u.win+u.pro)return msg('Only Winning and Earnings balance can be withdrawn. Available: \u20b9'+(u.win+u.pro));if(!up)return msg('Enter your UPI ID.');
+b.disabled=true;try{await call('requestWithdraw',{amount:x2,upi:up});WM='Withdrawal request of \u20b9'+x2+' submitted.';$('#modal').innerHTML='';route(true)}catch(err){b.disabled=false;msg(emsg(err))}}
+else if(a==='saveprof'){var g=function(id){return ($('#'+id).value||'').trim()};
+var nm=g('en'),gi2=g('egi'),nk=g('enick'),np=$('#epw').value;
+if(!nm||!gi2||!nk)return msg('Please fill all fields.');
+if(np&&np.length<6)return msg('Password must be at least 6 characters.');
+try{await updateDoc(doc(fs,'users',fbAuth.currentUser.uid),{name:nm,gi:gi2,nick:nk,gn:$('#egn').value});if(np)await updatePassword(fbAuth.currentUser,np);msg('Profile saved.',true)}catch(err){msg(err.code==='auth/requires-recent-login'?'Details saved. To change the password, logout, login again and retry.':emsg(err))}}
+else if(a==='lb'){var bd=u.joined[+b.dataset.k].res.board||[];$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-label="Leaderboard"><h2>Leaderboard</h2>'+bd.map(function(p,q){return '<div class="row"><span>#'+(q+1)+' '+esc(p.name)+'</span><span>'+p.kills+' kills \u00b7 '+p.pts+' pts</span></div>'}).join('')+'<button class="btn" data-a="close">Close</button></div></div>'}
+else if(a==='reset'){var gv=function(id){return ($('#'+id).value||'').trim()};if(!gv('fu')||!gv('fg')||!gv('fm')||!$('#fp').value)return msg('Please fill all fields.');
+b.disabled=true;try{await call('resetPassword',{id:gv('fu'),gmail:gv('fg'),mobile:gv('fm'),password:$('#fp').value});msg('Password updated. You can login now.',true)}catch(err){msg(emsg(err))}b.disabled=false}
+else if(a==='ticket'){var tm=($('#tm').value||'').trim();if(!tm)return msg('Type your message.');try{await addDoc(collection(fs,'users',fbAuth.currentUser.uid,'tickets'),{t:tm.slice(0,500),at:now(),ts:Date.now()});msg('Message sent.',true)}catch(err){msg(emsg(err))}}
+else if(a==='logout'){await signOut(fbAuth);mode=null;ST=[];go('login')}
+});
+document.addEventListener('change',function(e){var t=e.target;if(t.dataset.a==='tog'){db.settings[t.dataset.k]=t.checked;save()}});
+window.addEventListener('hashchange',function(){route()});
+var unsubs=[];
+function fail(e){console.error(e)}
+onAuthStateChanged(fbAuth,function(user){unsubs.forEach(function(f){f()});unsubs=[];S.base=null;S.stats=null;S.tx=[];S.joins=[];S.notifs=[];S.tickets=[];S.refs=[];S.rooms=[];rebuild();
+if(user){var uid=user.uid;
+unsubs.push(onSnapshot(doc(fs,'users',uid),function(d){S.base=d.exists()?d.data():null;rebuild();refresh()},fail));
+unsubs.push(onSnapshot(doc(fs,'stats',uid),function(d){S.stats=d.exists()?d.data():{rooms:[]};refresh()},function(){}));
+[['tx','ts','asc','tx'],['joins','ts','asc','joins'],['notifs','ts','desc','notifs'],['tickets','ts','asc','tickets'],['referrals','ts','desc','refs']].forEach(function(c){
+unsubs.push(onSnapshot(query(collection(fs,'users',uid,c[0]),orderBy(c[1],c[2])),function(qs){S[c[3]]=qs.docs.map(function(d){return Object.assign({id:d.id,key:d.id},d.data())});rebuild();refresh()},fail))});
+unsubs.push(onSnapshot(query(collection(fs,'rooms'),where('status','in',['Open','Live'])),function(qs){S.rooms=qs.docs.map(function(d){return Object.assign({id:d.id},d.data())});refresh()},fail))}
+S.ready=true;route()});
+route();
+})();
+</script>
+</body>
+</html>
