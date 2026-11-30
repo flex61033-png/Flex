@@ -69,7 +69,7 @@ var MARK='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path 
 function emsg(e){var c=(e&&e.code)||'';if(c==='auth/invalid-credential'||c==='auth/user-not-found'||c==='auth/wrong-password'||c==='functions/not-found')return 'Wrong username/UID or password.';if(c==='auth/too-many-requests')return 'Too many attempts. Try again later.';if(c==='auth/network-request-failed')return 'No internet connection.';return (e&&e.message&&c.indexOf('functions/')===0)?e.message:'Something went wrong. Please try again.'}
 function msg(t,ok){var m=$('#msg');if(m){m.textContent=t;m.className='msg'+(ok?' ok':'')}}
 function room(id){return S.rooms.find(function(r){return r.id===id})}
-function isHost(){return S.base&&(S.base.role==='host'||S.base.role==='admin')}
+function isHost(){return S.base&&(S.base.role==='host'||S.base.role==='admin'||S.base.role==='head')&&!S.base.blocked}
 function fdt(v){try{return new Date(v).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}catch(e){return v}}
 function shell(tab,inner){var h=location.hash;var nav=[['rooms','My Rooms'],['create','Create Room'],['earn','Earnings'],['promo','Promo Code']].map(function(x){return '<button class="bk '+(tab===x[0]?'on':'')+'" data-a="'+(x[0]==='create'?'new':'go')+'" data-h="'+x[0]+'">'+x[1]+'</button>'}).join('');
 return '<header><div class="hl">'+(h==='#rooms'||h===''?'':'<button class="bk" data-a="back">\u2190 Back</button>')+'<span class="logo">'+MARK+'FLEX</span><span class="tag">Host Panel</span></div><nav class="hl" aria-label="Main">'+nav+'<button class="bk" data-a="logout">Logout</button></nav></header><main>'+inner+'</main>'}
