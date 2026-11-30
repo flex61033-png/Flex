@@ -20,11 +20,12 @@ export function makeCall(auth,fs){
       if(!nick||nick.length>30)throw E('invalid-argument','Enter your in-game nickname.');
       if(!name||!gi)throw E('invalid-argument','Please fill all required fields.');
       if(!/^[a-z0-9_]{3,20}$/.test(un))throw E('invalid-argument','Invalid username.');
+      const cs=await getDoc(doc(fs,'config','app'));const bonus=cs.exists()&&cs.data().bonusOn===true?Math.max(0,Math.floor(Number(cs.data().signupBonus)||0)):0;
       for(let k=0;k<6;k++){const u10='1'+String(Math.floor(Math.random()*1e9)).padStart(9,'0');const b=writeBatch(fs);
         b.set(doc(fs,'uidmap',u10),{authUid:uid,un});
-        b.set(doc(fs,'users',uid),{uid:u10,name,un,ok18:true,gi,nick,gn:'Free Fire',pc:'FLEX'+u10.slice(-6),used:s(d.promo).toUpperCase().slice(0,20),role:'player',dep:0,win:0,bon:0,pro:0,at:today(),createdAt:serverTimestamp()});
+        b.set(doc(fs,'users',uid),{uid:u10,name,un,ok18:true,gi,nick,gn:'Free Fire',pc:'FLEX'+u10.slice(-6),used:s(d.promo).toUpperCase().slice(0,20),role:'player',dep:0,win:0,bon:bonus,pro:0,at:today(),createdAt:serverTimestamp()});
         b.set(doc(fs,'stats',uid),{un,name,pts:0,played:0,kills:0,rooms:[]});
-        const n=note(fs,uid,'Welcome to Flex! Your UID is '+u10+'.');b.set(n.ref,n.data);
+        const n=note(fs,uid,'Welcome to Flex! Your UID is '+u10+'.'+(bonus>0?' You got '+bonus+' bonus coins.':''));b.set(n.ref,n.data);
         try{await b.commit();return{ok:true}}catch(e){if(k===5)throw E('internal','Could not create your account. Try again.')}}},
     async joinRoom({roomId}){const uid=who(),rid=s(roomId);const [rs,u]=await Promise.all([getDoc(doc(fs,'rooms',rid)),mine()]);
       if(!rs.exists())throw E('not-found','Room not found.');const r=rs.data();
@@ -93,6 +94,8 @@ export function makeCall(auth,fs){
     async resetPassword(){throw E('failed-precondition','Password reset is not available yet. Please contact the admin.')},
     async adminHoldUser({id,hold}){const t=await findUser(id);if(!t)throw E('not-found','User not found.');if(t===who())throw E('failed-precondition','You cannot do this to yourself.');
       try{await updateDoc(doc(fs,'users',t),{hold:!!hold})}catch(e){throw E('permission-denied','You are not allowed to do this for this account.')}await log(hold?'hold':'unhold',s(id),'');return{ok:true}},
+    async adminSetBonus({on,amount}){const v=Math.floor(Number(amount));if(!(v>=0)||v>10000)throw E('invalid-argument','Bonus must be between 0 and 10000.');
+      try{await setDoc(doc(fs,'config','app'),{bonusOn:!!on,signupBonus:v})}catch(e){throw E('permission-denied','Only the head admin can change this.')}await log('signup-bonus',String(v),on?'ON':'OFF');return{ok:true}},
     async adminSetFees(d){const k=['cutPercent','hostPct','serverPct','refPct','cashierPercent','bonusUsePercent','minWithdraw','maxWithdraw'],o={};
       for(const x of k){const v=Number(d[x]);if(!(v>=0)||v>100000)throw E('invalid-argument','Check the numbers.');o[x]=v}
       for(const x of k.slice(0,6)){if(o[x]>100)throw E('invalid-argument','Percent values cannot be more than 100.')}
