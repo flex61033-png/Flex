@@ -1,5 +1,6 @@
 // Flex free version: no Cloud Functions. Every action below is a normal Firestore write.
 // The real protection is firestore.rules (it re-checks everything here, so a cheater who skips this file gets rejected).
+// Bonus system: play credits only (no cash value). Admin switch and sign-up amount live in config/bonus.
 import {doc,collection,getDoc,getDocs,query,where,limit,orderBy,addDoc,setDoc,updateDoc,writeBatch,serverTimestamp,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const EMAIL='@flexplayers.app';
 const E=(code,msg)=>Object.assign(new Error(msg),{code:'functions/'+code});
@@ -13,6 +14,7 @@ export function makeCall(auth,fs){
     const q=await getDocs(query(collection(fs,'users'),where('un','==',id),limit(1)));return q.empty?null:q.docs[0].id};
   const log=async(act,target,detail)=>{const m=await mine();await addDoc(collection(fs,'adminLog'),{by:m.un,byId:who(),act,target:target||'',detail:detail||'',ts:Date.now(),at:today()})};
   const chunk=async(items,fn)=>{for(let i=0;i<items.length;i+=200){const b=writeBatch(fs);items.slice(i,i+200).forEach(x=>fn(b,x));await b.commit()}};
+  const bonusCfg=async()=>{const c=await getDoc(doc(fs,'config','bonus'));const d=c.exists()?c.data():{};return{on:d.on===true,amt:Math.max(0,Math.floor(Number(d.amt)||0))}};
   const ops={
     async resolveLogin({id}){const m=await getDoc(doc(fs,'uidmap',s(id)));if(!m.exists())throw E('not-found','x');return{email:m.data().un+EMAIL}},
     async completeSignup(d){const uid=who();const name=s(d.name),un=s(d.un).toLowerCase(),gi=s(d.gi),nick=s(d.nick);
@@ -20,13 +22,13 @@ export function makeCall(auth,fs){
       if(!nick||nick.length>30)throw E('invalid-argument','Enter your in-game nickname.');
       if(!name||!gi)throw E('invalid-argument','Please fill all required fields.');
       if(!/^[a-z0-9_]{3,20}$/.test(un))throw E('invalid-argument','Invalid username.');
-      const cs=await getDoc(doc(fs,'config','app'));const bonus=cs.exists()&&cs.data().bonusOn===true?Math.max(0,Math.floor(Number(cs.data().signupBonus)||0)):0;
-      for(let k=0;k<6;k++){const u10='1'+String(Math.floor(Math.random()*1e9)).padStart(9,'0');const b=writeBatch(fs);
+      for(let k=0;k<6;k++){const bc=await bonusCfg();const sb=bc.on?bc.amt:0;
+        const u10='1'+String(Math.floor(Math.random()*1e9)).padStart(9,'0');const b=writeBatch(fs);
         b.set(doc(fs,'uidmap',u10),{authUid:uid,un});
-        b.set(doc(fs,'users',uid),{uid:u10,name,un,ok18:true,gi,nick,gn:'Free Fire',pc:'FLEX'+u10.slice(-6),used:s(d.promo).toUpperCase().slice(0,20),role:'player',dep:0,win:0,bon:bonus,pro:0,at:today(),createdAt:serverTimestamp()});
+        b.set(doc(fs,'users',uid),{uid:u10,name,un,ok18:true,gi,nick,gn:'Free Fire',pc:'FLEX'+u10.slice(-6),used:s(d.promo).toUpperCase().slice(0,20),role:'player',dep:0,win:0,bon:sb,pro:0,at:today(),createdAt:serverTimestamp()});
         b.set(doc(fs,'stats',uid),{un,name,pts:0,played:0,kills:0,rooms:[]});
-        const n=note(fs,uid,'Welcome to Flex! Your UID is '+u10+'.'+(bonus>0?' You got '+bonus+' bonus coins.':''));b.set(n.ref,n.data);
-        try{await b.commit();return{ok:true}}catch(e){if(k===5)throw E('internal','Could not create your account. Try again.')}}},
+        const n=note(fs,uid,'Welcome to Flex! Your UID is '+u10+'.'+(sb>0?' You got '+sb+' bonus.':''));b.set(n.ref,n.data);
+        try{await b.commit();return{ok:true,bonus:sb}}catch(e){if(k===5)throw E('internal','Could not create your account. Try again.')}}},
     async joinRoom({roomId}){const uid=who(),rid=s(roomId);const [rs,u]=await Promise.all([getDoc(doc(fs,'rooms',rid)),mine()]);
       if(!rs.exists())throw E('not-found','Room not found.');const r=rs.data();
       if(u.blocked)throw E('permission-denied','Your account is blocked. Contact support.');
@@ -34,20 +36,36 @@ export function makeCall(auth,fs){
       if(r.status!=='Open')throw E('failed-precondition','This room is closed for joining.');
       if((r.joined||0)>=r.max)throw E('failed-precondition','This room is full.');
       if((r.minPts||0)>0){const st=await getDoc(doc(fs,'stats',uid));const have=st.exists()?st.data().pts:0;if(have<r.minPts)throw E('failed-precondition','You need at least '+r.minPts+' points to join this room. You have '+have+'.')}
+      const fee=Math.max(0,Math.floor(Number(r.coinFee)||0)),have2=u.bon||0;
+      if(fee>0){const bc=await bonusCfg();
+        if(!bc.on)throw E('failed-precondition','Bonus is turned off right now, so this room cannot be joined.');
+        if(have2<fee)throw E('failed-precondition','You need '+fee+' bonus to join this room. You have '+have2+'.')}
       const b=writeBatch(fs);
-      b.set(doc(fs,'users',uid,'joins',rid),{title:r.title,fmt:r.fmt,fee:0,rid:'',rpw:'',at:today(),ts:Date.now(),done:false,hid:r.hostId,hn:r.hostName||''});
+      b.set(doc(fs,'users',uid,'joins',rid),{title:r.title,fmt:r.fmt,fee:fee,rid:'',rpw:'',at:today(),ts:Date.now(),done:false,hid:r.hostId,hn:r.hostName||''});
       b.set(doc(fs,'rooms',rid,'players',uid),{un:u.un,uid:u.uid,name:u.name,gi:u.gi,nick:u.nick});
       b.update(doc(fs,'rooms',rid),{joined:increment(1)});
-      const n=note(fs,uid,'You joined '+r.title+'. Room ID and password will appear in My Matches.');b.set(n.ref,n.data);
-      try{await b.commit()}catch(e){throw E('already-exists','Could not join. You may have joined already, or the room just filled up.')}return{ok:true}},
+      if(fee>0)b.update(doc(fs,'users',uid),{bon:have2-fee,lastJoin:rid});
+      const n=note(fs,uid,'You joined '+r.title+'.'+(fee>0?' '+fee+' bonus used.':'')+' Room ID and password will appear in My Matches.');b.set(n.ref,n.data);
+      try{await b.commit()}catch(e){throw E('already-exists','Could not join. You may have joined already, the room just filled up, or your bonus changed.')}return{ok:true,paid:fee}},
+    async claimRefunds(){const uid=who();const u=await mine();let bon=u.bon||0,refunds=Array.isArray(u.refunds)?u.refunds:[],total=0,count=0;
+      const js=await getDocs(collection(fs,'users',uid,'joins'));
+      for(const j of js.docs){const fee=j.data().fee||0;if(!(fee>0)||refunds.includes(j.id))continue;
+        const rs=await getDoc(doc(fs,'rooms',j.id));if(!rs.exists()||rs.data().status!=='Cancelled')continue;
+        const nr=[...refunds,j.id];
+        try{await updateDoc(doc(fs,'users',uid),{bon:bon+fee,refunds:nr,lastRefund:j.id})}catch(e){continue}
+        bon+=fee;refunds=nr;total+=fee;count++}
+      if(count){const n=note(fs,uid,total+' bonus returned from '+count+' cancelled room(s).');await setDoc(n.ref,n.data)}
+      return{ok:true,refunded:total,rooms:count}},
+    async bonusConfig(){who();return bonusCfg()},
     async hostSaveRoom({id,room:r}){const uid=who(),m=await mine();
       const room={title:s(r.title),mode:s(r.mode),fmt:s(r.fmt),max:Number(r.max),fee:0,pv:0,prize:0,start:s(r.start),resultBy:s(r.resultBy),
-        rules:(r.rules||[]).map(s).filter(Boolean).slice(0,30),pp:(r.pp&&r.pp.length?r.pp:[12,9,8,7,6,5,4,3,2,1]).slice(0,20).map(x=>Math.max(0,Math.floor(Number(x)||0))),kp:r.kp==null?1:Number(r.kp),minPts:Math.max(0,Math.floor(Number(r.minPts)||0))};
+        rules:(r.rules||[]).map(s).filter(Boolean).slice(0,30),pp:(r.pp&&r.pp.length?r.pp:[12,9,8,7,6,5,4,3,2,1]).slice(0,20).map(x=>Math.max(0,Math.floor(Number(x)||0))),kp:r.kp==null?1:Number(r.kp),minPts:Math.max(0,Math.floor(Number(r.minPts)||0)),
+        coinFee:Math.max(0,Math.floor(Number(r.coinFee)||0))};
       if(!room.title||!room.rules.length||!(room.max>=2)||!room.start||!room.resultBy)throw E('invalid-argument','Check the numbers, times and rules.');
       try{const hs=await getDoc(doc(fs,'hostStats',uid));if(!hs.exists())await setDoc(doc(fs,'hostStats',uid),{name:m.name,hostUid:m.uid,sum:0,count:0});
         if(id){await updateDoc(doc(fs,'rooms',s(id)),room);return{id}}
         const ref=await addDoc(collection(fs,'rooms'),{...room,hostId:uid,hostUid:m.uid,hostName:m.name,status:'Open',joined:0,watching:0,total:0,createdAt:serverTimestamp()});return{id:ref.id}}
-      catch(e){throw E('permission-denied','Could not save the room. Only open rooms can be edited and you must be a host.')}},
+      catch(e){throw E('permission-denied','Could not save the room. Only open rooms can be edited, you must be a host, and a room can cost bonus only while bonus is turned on.')}},
     async hostSetCreds({roomId,rid,rpw}){const id=s(roomId);if(!s(rid)||!s(rpw))throw E('invalid-argument','Enter both Room ID and password.');
       const rs=await getDoc(doc(fs,'rooms',id));if(!rs.exists())throw E('not-found','Room not found.');
       const ps=await getDocs(collection(fs,'rooms',id,'players'));
@@ -94,12 +112,13 @@ export function makeCall(auth,fs){
     async resetPassword(){throw E('failed-precondition','Password reset is not available yet. Please contact the admin.')},
     async adminHoldUser({id,hold}){const t=await findUser(id);if(!t)throw E('not-found','User not found.');if(t===who())throw E('failed-precondition','You cannot do this to yourself.');
       try{await updateDoc(doc(fs,'users',t),{hold:!!hold})}catch(e){throw E('permission-denied','You are not allowed to do this for this account.')}await log(hold?'hold':'unhold',s(id),'');return{ok:true}},
-    async adminSetBonus({on,amount}){const v=Math.floor(Number(amount));if(!(v>=0)||v>10000)throw E('invalid-argument','Bonus must be between 0 and 10000.');
-      try{await setDoc(doc(fs,'config','app'),{bonusOn:!!on,signupBonus:v})}catch(e){throw E('permission-denied','Only the head admin can change this.')}await log('signup-bonus',String(v),on?'ON':'OFF');return{ok:true}},
     async adminSetFees(d){const k=['cutPercent','hostPct','serverPct','refPct','cashierPercent','bonusUsePercent','minWithdraw','maxWithdraw'],o={};
       for(const x of k){const v=Number(d[x]);if(!(v>=0)||v>100000)throw E('invalid-argument','Check the numbers.');o[x]=v}
       for(const x of k.slice(0,6)){if(o[x]>100)throw E('invalid-argument','Percent values cannot be more than 100.')}
       try{await setDoc(doc(fs,'config','fees'),o)}catch(e){throw E('permission-denied','Only the head admin can change settings.')}await log('settings','fees','');return{ok:true}},
+    async adminSetBonus({on,amt}){const v=Math.floor(Number(amt));if(!(v>=0)||v>100000)throw E('invalid-argument','Bonus amount must be 0 to 100000.');
+      try{await setDoc(doc(fs,'config','bonus'),{on:!!on,amt:v})}catch(e){throw E('permission-denied','Only the head admin can change bonus settings.')}
+      await log('settings','bonus',(on?'on ':'off ')+v);return{ok:true}},
     async adminBlockUser({id,blocked}){const t=await findUser(id);if(!t)throw E('not-found','User not found.');if(t===who())throw E('failed-precondition','You cannot block yourself.');
       try{await updateDoc(doc(fs,'users',t),{blocked:!!blocked})}catch(e){throw E('permission-denied','Only the head admin can blacklist an admin.')}await log(blocked?'block':'unblock',s(id),'');return{ok:true}},
     async adminSetRole({id,role}){const t=await findUser(id);if(!t)throw E('not-found','User not found.');if(t===who())throw E('failed-precondition','You cannot change your own role.');
@@ -112,4 +131,4 @@ export function makeCall(auth,fs){
       await log('cancel-room',id,why);return{ok:true}}
   };
   return async(name,data)=>{if(!ops[name])throw E('failed-precondition','This feature is not available in the free version.');return ops[name](data||{})};
-}
+                                                                                                                                             }
