@@ -48,6 +48,11 @@ textarea{height:130px;padding:12px;resize:vertical}
 .dlg{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:24px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:12px}
 @media (max-width:720px){.rrow{grid-template-columns:1fr 1fr}header{padding:10px 16px}}
 </style>
+<link rel="manifest" href="manifest-host.json">
+<meta name="theme-color" content="#1f6fd6">
+<link rel="icon" href="host-192.png">
+<link rel="apple-touch-icon" href="host-192.png">
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
 </head>
 <body>
 <div id="app"></div>
@@ -156,6 +161,24 @@ unsubs.push(onSnapshot(collection(fs,'users',uid,'tx'),function(qs){S.tx=qs.docs
 unsubs.push(onSnapshot(query(collection(fs,'rooms'),where('hostId','==',uid)),function(qs){S.rooms=qs.docs.map(function(d){return Object.assign({id:d.id},d.data())});refresh()},fail))}
 S.ready=true;route()});
 route();
+})();
+</script>
+<script>
+(function(){
+var ev=null,btn=null;
+function standalone(){return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true}
+function ios(){return /iphone|ipad|ipod/i.test(navigator.userAgent)}
+function hideB(){if(btn){btn.remove();btn=null}}
+function showB(){if(btn||standalone())return;
+ btn=document.createElement('button');btn.type='button';btn.textContent='Install app';
+ btn.setAttribute('style','position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:15;height:44px;padding:0 20px;border-radius:22px;border:0;background:var(--ac,#d63a14);color:var(--on,#fff);font:700 15px Inter,Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer');
+ btn.onclick=function(){
+  if(ev){ev.prompt();ev.userChoice.then(function(){ev=null;hideB()}).catch(function(){})}
+  else{alert(ios()?'To install: tap the Share button in Safari, then "Add to Home Screen".':'To install: open the browser menu (three dots) and tap "Install app" or "Add to Home screen".')}};
+ document.body.appendChild(btn)}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;showB()});
+window.addEventListener('appinstalled',function(){ev=null;hideB()});
+window.addEventListener('load',function(){setTimeout(function(){if(!standalone()&&!btn)showB()},1500)});
 })();
 </script>
 </body>

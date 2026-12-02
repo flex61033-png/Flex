@@ -1,0 +1,313 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function uref(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function me() { return get(uref(request.auth.uid)).data; }
+    function ok() { return signed() && exists(uref(request.auth.uid)) && me().get('blocked', false) == false; }
+    function free() { return ok() && me().get('hold', false) == false; }
+    function isHead() { return ok() && me().role == 'head'; }
+    function isAdmin() { return ok() && me().role in ['admin', 'head']; }
+    function isHost() { return ok() && me().role in ['host', 'admin', 'head']; }
+    function owner(uid) { return ok() && request.auth.uid == uid; }
+    function str(v, a, b) { return v is string && v.size() >= a && v.size() <= b; }
+    function num(v, a, b) { return v is number && v >= a && v <= b; }
+    function roomPath(r) { return /databases/$(database)/documents/rooms/$(r); }
+    function roomOf(r) { return get(roomPath(r)).data; }
+    function myRoom(r) { return isHost() && (roomOf(r).hostId == request.auth.uid || me().role in ['admin', 'head']); }
+    function live(r) { return roomOf(r).status in ['Open', 'Live']; }
+
+    // ---------- bonus system (play credits, no cash value) ----------
+    // config/bonus = { on: true/false, amt: sign-up bonus }. Only the head admin can change it.
+    function bonusCfg() { return /databases/$(database)/documents/config/bonus; }
+    function bonusOn() { return exists(bonusCfg()) && get(bonusCfg()).data.get('on', false) == true; }
+    function startBonus() { return bonusOn() ? get(bonusCfg()).data.get('amt', 0) : 0; }
+    function jref(uid, r) { return /databases/$(database)/documents/users/$(uid)/joins/$(r); }
+    function packRef(id) { return /databases/$(database)/documents/packs/$(id); }
+
+    // ---------- users ----------
+    function newUser(d) {
+      return d.keys().hasOnly(['uid','name','un','ok18','gi','nick','gn','pc','used','role','dep','win','bon','pro','at','createdAt'])
+        && d.keys().hasAll(['uid','name','un','ok18','gi','nick','gn','pc','used','role','dep','win','bon','pro','at','createdAt'])
+        && d.ok18 == true
+        && str(d.name, 1, 40) && d.un.matches('[a-z0-9_]{3,20}')
+        && request.auth.token.email == d.un + '@flexplayers.app'
+        && str(d.gi, 1, 30) && str(d.nick, 1, 30) && d.gn == 'Free Fire'
+        && d.uid.matches('1[0-9]{9}') && d.pc.matches('FLEX[0-9]{6}') && d.uid.matches('1[0-9]{3}' + d.pc.replace('FLEX', ''))
+        && str(d.used, 0, 20) && str(d.at, 1, 20)
+        && d.role == 'player' && d.dep == 0 && d.win == 0 && d.pro == 0
+        && d.bon == startBonus()
+        && d.createdAt == request.time;
+    }
+    match /users/{uid} {
+      allow read: if owner(uid) || isAdmin();
+      allow create: if signed() && request.auth.uid == uid && newUser(request.resource.data)
+        && getAfter(/databases/$(database)/documents/uidmap/$(request.resource.data.uid)).data.authUid == request.auth.uid;
+      allow update: if
+        // player edits own profile
+        (owner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','gi','nick','gn'])
+          && str(request.resource.data.name, 1, 40)
+          && str(request.resource.data.gi, 1, 30) && str(request.resource.data.nick, 1, 30) && request.resource.data.gn == 'Free Fire')
+        // admin / head: blacklist, hold, change role
+        || (isAdmin() && request.auth.uid != uid && resource.data.role != 'head'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','blocked','hold'])
+          && request.resource.data.role in ['player','host','admin']
+          && (isHead() || (resource.data.role in ['player','host'] && request.resource.data.role in ['player','host']))
+          && request.resource.data.get('blocked', false) is bool && request.resource.data.get('hold', false) is bool)
+        // player pays bonus to join a room: bonus can only go DOWN by exactly the fee of the join created in the same write
+        || (owner(uid) && free()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bon','lastJoin'])
+          && request.resource.data.lastJoin is string
+          && !exists(jref(uid, request.resource.data.lastJoin))
+          && existsAfter(jref(uid, request.resource.data.lastJoin))
+          && request.resource.data.bon == resource.data.bon - getAfter(jref(uid, request.resource.data.lastJoin)).data.fee
+          && request.resource.data.bon >= 0)
+        // player gets the bonus back from a CANCELLED room, once per room
+        || (owner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bon','refunds','lastRefund'])
+          && request.resource.data.lastRefund is string
+          && !(request.resource.data.lastRefund in resource.data.get('refunds', []))
+          && request.resource.data.refunds == resource.data.get('refunds', []).concat([request.resource.data.lastRefund])
+          && request.resource.data.refunds.size() <= 2000
+          && roomOf(request.resource.data.lastRefund).status == 'Cancelled'
+          && exists(jref(uid, request.resource.data.lastRefund))
+          && request.resource.data.bon == resource.data.bon + get(jref(uid, request.resource.data.lastRefund)).data.fee)
+        // admin / head: premium subscription. Anyone can switch it off. A normal admin can only add the days of an active pack. Head can add any days (max 10 years).
+        || (isAdmin() && (request.auth.uid != uid || isHead()) && (resource.data.role != 'head' || isHead())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subUntil','subPack'])
+          && request.resource.data.subUntil is int && request.resource.data.subUntil >= 0
+          && request.resource.data.subPack is string && request.resource.data.subPack.size() <= 20
+          && (request.resource.data.subUntil <= request.time.toMillis()
+            || (isHead() && request.resource.data.subUntil <= request.time.toMillis() + 315360000000)
+            || (exists(packRef(request.resource.data.subPack))
+              && get(packRef(request.resource.data.subPack)).data.on == true
+              && request.resource.data.subUntil <= (resource.data.get('subUntil', 0) > request.time.toMillis() ? resource.data.get('subUntil', 0) : request.time.toMillis())
+                + get(packRef(request.resource.data.subPack)).data.days * 86400000 + 3600000)));
+
+      match /tx/{d} { allow read: if owner(uid) || isAdmin(); }
+      // promo code usage: one record per new player, saved under the owner of the code they used.
+      // The record is created by the new player himself, and only if it matches the code saved in his own account.
+      match /referrals/{d} {
+        allow read: if owner(uid) || isAdmin();
+        allow create: if signed() && d == request.auth.uid && uid != request.auth.uid
+          && request.resource.data.keys().hasOnly(['un','nick','code','at','ts'])
+          && request.resource.data.code.matches('FLEX[0-9]{6}')
+          && exists(uref(request.auth.uid))
+          && get(uref(request.auth.uid)).data.used == request.resource.data.code
+          && get(uref(request.auth.uid)).data.un == request.resource.data.un
+          && get(uref(request.auth.uid)).data.nick == request.resource.data.nick
+          && get(/databases/$(database)/documents/pcmap/$(request.resource.data.code)).data.authUid == uid
+          && str(request.resource.data.at, 1, 20) && request.resource.data.ts is int;
+      }
+      match /joins/{r} {
+        allow read: if owner(uid) || myRoom(r);
+        allow create: if owner(uid) && free() && roomOf(r).status == 'Open'
+          && request.resource.data.keys().hasOnly(['title','fmt','fee','rid','rpw','at','ts','done','hid','hn'])
+          && request.resource.data.hid == roomOf(r).hostId && request.resource.data.hn == roomOf(r).hostName
+          && (roomOf(r).get('minPts', 0) == 0 || (exists(/databases/$(database)/documents/stats/$(uid)) && get(/databases/$(database)/documents/stats/$(uid)).data.pts >= roomOf(r).get('minPts', 0)))
+          && request.resource.data.title == roomOf(r).title && request.resource.data.fmt == roomOf(r).fmt
+          // fee is the room's bonus fee; when it is above 0 the player's bonus must go down by exactly that in the same write
+          && request.resource.data.fee == roomOf(r).get('coinFee', 0)
+          && (request.resource.data.fee == 0
+            || (bonusOn() && me().get('bon', 0) >= request.resource.data.fee
+              && getAfter(uref(uid)).data.lastJoin == r
+              && getAfter(uref(uid)).data.bon == me().get('bon', 0) - request.resource.data.fee))
+          && request.resource.data.rid == '' && request.resource.data.rpw == ''
+          && request.resource.data.done == false
+          && existsAfter(/databases/$(database)/documents/rooms/$(r)/players/$(uid));
+        allow update: if myRoom(r) && live(r) && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rid','rpw'])
+            && str(request.resource.data.rid, 1, 40) && str(request.resource.data.rpw, 1, 40))
+          // result can be written only ONCE (host cannot change it again later)
+          || (resource.data.get('done', false) == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done','res'])
+            && request.resource.data.done == true
+            && request.resource.data.res.keys().hasOnly(['rank','kills','pp','kpts','pts','win','board'])
+            && request.resource.data.res.rank is int && request.resource.data.res.rank >= 1 && request.resource.data.res.rank <= 100
+            && request.resource.data.res.kills is int && request.resource.data.res.kills >= 0 && request.resource.data.res.kills <= 60
+            && num(request.resource.data.res.pts, 0, 1000) && num(request.resource.data.res.pp, 0, 1000) && num(request.resource.data.res.kpts, 0, 1000)
+            && request.resource.data.res.win == 0
+            && request.resource.data.res.board is list && request.resource.data.res.board.size() <= 100));
+      }
+      match /notifs/{d} {
+        allow read: if owner(uid);
+        allow update: if owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['r']);
+        allow create: if (owner(uid) || isHost() || (signed() && request.auth.uid == uid && !exists(uref(uid)) && existsAfter(uref(uid))))
+          && request.resource.data.keys().hasOnly(['t','at','r','ts'])
+          && str(request.resource.data.t, 1, 200) && str(request.resource.data.at, 1, 20)
+          && request.resource.data.r == false && request.resource.data.ts is int;
+      }
+      match /tickets/{d} {
+        allow read: if owner(uid);
+        allow create: if owner(uid) && request.resource.data.keys().hasOnly(['t','at','ts'])
+          && str(request.resource.data.t, 1, 500);
+      }
+    }
+
+    // Login lookup: UID number -> username. Cannot be listed, edited or deleted.
+    match /uidmap/{id} {
+      allow get: if true;
+      allow create: if signed() && id.matches('1[0-9]{9}')
+        && request.resource.data.keys().hasOnly(['authUid','un'])
+        && request.resource.data.authUid == request.auth.uid
+        && request.resource.data.un.matches('[a-z0-9_]{3,20}')
+        && request.auth.token.email == request.resource.data.un + '@flexplayers.app'
+        && existsAfter(uref(request.auth.uid))
+        && getAfter(uref(request.auth.uid)).data.uid == id
+        && getAfter(uref(request.auth.uid)).data.un == request.resource.data.un;
+    }
+
+    // Promo code lookup: code -> owner. A player can only register his OWN code, only once, and it cannot be edited or deleted.
+    match /pcmap/{code} {
+      allow get: if signed();
+      allow create: if signed() && code.matches('FLEX[0-9]{6}')
+        && request.resource.data.keys().hasOnly(['authUid'])
+        && request.resource.data.authUid == request.auth.uid
+        && getAfter(uref(request.auth.uid)).data.pc == code;
+    }
+
+    // ---------- rooms ----------
+    function roomOk(d) {
+      return str(d.title, 1, 60) && d.mode in ['Survival','Battle Royale','CS (Clash Squad)'] && d.fmt in ['Solo','Duo','Squad']
+        && d.max is int && d.max >= 2 && d.max <= 100
+        && d.fee == 0 && d.prize == 0 && d.pv == 0
+        && str(d.start, 1, 40) && str(d.resultBy, 1, 40)
+        && d.rules is list && d.rules.size() >= 1 && d.rules.size() <= 30
+        && d.pp is list && d.pp.size() <= 20 && num(d.kp, 0, 100)
+        && d.get('minPts', 0) is int && d.get('minPts', 0) >= 0 && d.get('minPts', 0) <= 100000
+        // coinFee = bonus needed to join. Rooms that cost bonus can exist only while bonus is ON.
+        && d.get('coinFee', 0) is int && d.get('coinFee', 0) >= 0 && d.get('coinFee', 0) <= 100000
+        && (d.get('coinFee', 0) == 0 || bonusOn());
+    }
+    match /rooms/{r} {
+      allow read: if signed();
+      allow create: if isHost() && roomOk(request.resource.data)
+        && request.resource.data.keys().hasOnly(['title','mode','fmt','max','fee','pv','prize','start','resultBy','rules','pp','kp','minPts','coinFee','hostId','hostUid','hostName','status','joined','watching','total','createdAt'])
+        && request.resource.data.hostId == request.auth.uid && request.resource.data.hostUid == me().uid && request.resource.data.hostName == me().name
+        && request.resource.data.status == 'Open' && request.resource.data.joined == 0 && request.resource.data.watching == 0 && request.resource.data.total == 0
+        && request.resource.data.createdAt == request.time;
+      allow update:
+        if (ok() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['joined'])
+            && request.resource.data.joined == resource.data.joined + 1
+            && resource.data.joined < resource.data.max && resource.data.status == 'Open'
+            && existsAfter(/databases/$(database)/documents/rooms/$(r)/players/$(request.auth.uid))
+            && !exists(/databases/$(database)/documents/rooms/$(r)/players/$(request.auth.uid)))
+        || (myRoom(r) && (
+            (resource.data.status == 'Open' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','mode','fmt','max','fee','pv','prize','start','resultBy','rules','pp','kp','minPts','coinFee'])
+              && roomOk(request.resource.data) && request.resource.data.max >= resource.data.joined)
+            || (resource.data.status in ['Open','Live'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'Live')
+            || (resource.data.status in ['Open','Live'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paid','collected','cut','hostEarn','resultAt','board'])
+              && request.resource.data.status == 'Completed' && request.resource.data.board is list && request.resource.data.board.size() <= 100)
+            || (resource.data.status in ['Open','Live'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelReason'])
+              && request.resource.data.status == 'Cancelled' && str(request.resource.data.cancelReason, 1, 100))));
+      match /players/{p} {
+        allow read: if myRoom(r);
+        allow create: if signed() && p == request.auth.uid && free() && roomOf(r).status == 'Open'
+          && request.resource.data.keys().hasOnly(['un','uid','name','gi','nick'])
+          && request.resource.data.un == me().un && request.resource.data.uid == me().uid && request.resource.data.name == me().name && request.resource.data.gi == me().gi && request.resource.data.nick == me().nick
+          && existsAfter(/databases/$(database)/documents/users/$(p)/joins/$(r));
+      }
+    }
+
+    // ---------- points ----------
+    match /stats/{uid} {
+      allow read: if signed();
+      allow create: if signed() && request.auth.uid == uid && existsAfter(uref(uid))
+        && request.resource.data.keys().hasOnly(['un','name','pts','played','kills','rooms'])
+        && request.resource.data.un == getAfter(uref(uid)).data.un && request.resource.data.name == getAfter(uref(uid)).data.name
+        && request.resource.data.pts == 0 && request.resource.data.played == 0 && request.resource.data.kills == 0 && request.resource.data.rooms.size() == 0;
+      allow update: if owner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pts','played','kills','rooms','last'])
+        && request.resource.data.last is string && !(request.resource.data.last in resource.data.rooms)
+        && request.resource.data.rooms == resource.data.rooms.concat([request.resource.data.last]) && request.resource.data.rooms.size() <= 2000
+        && get(/databases/$(database)/documents/users/$(uid)/joins/$(request.resource.data.last)).data.done == true
+        && request.resource.data.pts == resource.data.pts + get(/databases/$(database)/documents/users/$(uid)/joins/$(request.resource.data.last)).data.res.pts
+        && request.resource.data.kills == resource.data.kills + get(/databases/$(database)/documents/users/$(uid)/joins/$(request.resource.data.last)).data.res.kills
+        && request.resource.data.played == resource.data.played + 1;
+    }
+
+    // ---------- host rating ----------
+    match /hostStats/{h} {
+      allow read: if signed();
+      allow create: if isHost() && h == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name','hostUid','sum','count'])
+        && request.resource.data.name == me().name && request.resource.data.hostUid == me().uid
+        && request.resource.data.sum == 0 && request.resource.data.count == 0;
+      allow update: if ok() && h != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sum','count','lastRoom'])
+        && request.resource.data.lastRoom is string
+        && roomOf(request.resource.data.lastRoom).hostId == h && roomOf(request.resource.data.lastRoom).status == 'Completed'
+        && exists(/databases/$(database)/documents/rooms/$(request.resource.data.lastRoom)/players/$(request.auth.uid))
+        && !exists(/databases/$(database)/documents/rooms/$(request.resource.data.lastRoom)/ratings/$(request.auth.uid))
+        && request.resource.data.count == resource.data.count + 1
+        && request.resource.data.sum == resource.data.sum + getAfter(/databases/$(database)/documents/rooms/$(request.resource.data.lastRoom)/ratings/$(request.auth.uid)).data.stars;
+    }
+    match /rooms/{r}/ratings/{p} {
+      allow read: if signed();
+      allow create: if free() && p == request.auth.uid && roomOf(r).status == 'Completed' && roomOf(r).hostId != request.auth.uid
+        && exists(/databases/$(database)/documents/rooms/$(r)/players/$(p))
+        && request.resource.data.keys().hasOnly(['stars','t','un','ts'])
+        && request.resource.data.stars is int && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+        && str(request.resource.data.t, 0, 200) && request.resource.data.un == me().un && request.resource.data.ts is int;
+    }
+
+    // ---------- reports ----------
+    match /reports/{id} {
+      allow read: if isAdmin();
+      allow create: if free() && id == request.resource.data.roomId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['roomId','hostId','by','un','t','ts'])
+        && request.resource.data.by == request.auth.uid && request.resource.data.un == me().un
+        && request.resource.data.hostId == roomOf(request.resource.data.roomId).hostId
+        && exists(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)/players/$(request.auth.uid))
+        && str(request.resource.data.t, 1, 300) && request.resource.data.ts is int;
+    }
+
+    // ---------- settings: only head admin ----------
+    match /config/fees {
+      allow read: if signed();
+      allow write: if isHead() && request.resource.data.keys().hasOnly(['cutPercent','hostPct','serverPct','refPct','cashierPercent','bonusUsePercent','minWithdraw','maxWithdraw'])
+        && request.resource.data.cutPercent is number && request.resource.data.cutPercent >= 0 && request.resource.data.cutPercent <= 100
+        && request.resource.data.hostPct is number && request.resource.data.hostPct >= 0 && request.resource.data.hostPct <= 100
+        && request.resource.data.serverPct is number && request.resource.data.serverPct >= 0 && request.resource.data.serverPct <= 100
+        && request.resource.data.refPct is number && request.resource.data.refPct >= 0 && request.resource.data.refPct <= 100
+        && request.resource.data.cashierPercent is number && request.resource.data.cashierPercent >= 0 && request.resource.data.cashierPercent <= 100
+        && request.resource.data.bonusUsePercent is number && request.resource.data.bonusUsePercent >= 0 && request.resource.data.bonusUsePercent <= 100
+        && num(request.resource.data.minWithdraw, 0, 100000) && num(request.resource.data.maxWithdraw, 0, 100000);
+    }
+
+    // bonus switch: on/off and the sign-up bonus amount. Only the head admin can change it.
+    match /config/bonus {
+      allow read: if signed();
+      allow write: if isHead() && request.resource.data.keys().hasOnly(['on','amt'])
+        && request.resource.data.on is bool
+        && request.resource.data.amt is int && request.resource.data.amt >= 0 && request.resource.data.amt <= 100000;
+    }
+
+    // premium packs (name, days, price). Only the head admin can create, change or delete them.
+    match /packs/{id} {
+      allow read: if signed();
+      allow create, update: if isHead() && id.matches('[a-z0-9_]{1,20}')
+        && request.resource.data.keys().hasOnly(['name','days','price','on'])
+        && str(request.resource.data.name, 1, 40)
+        && request.resource.data.days is int && request.resource.data.days >= 1 && request.resource.data.days <= 3650
+        && request.resource.data.price is int && request.resource.data.price >= 0 && request.resource.data.price <= 100000
+        && request.resource.data.on is bool;
+      allow delete: if isHead();
+    }
+
+    // where players pay for premium: UPI id, WhatsApp number or link, and a short note. Only the head admin can change it.
+    match /config/pay {
+      allow read: if signed();
+      allow write: if isHead() && request.resource.data.keys().hasOnly(['upi','wa','note'])
+        && str(request.resource.data.upi, 0, 60) && str(request.resource.data.wa, 0, 200) && str(request.resource.data.note, 0, 200);
+    }
+
+    // ---------- admin log ----------
+    match /adminLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['by','byId','act','target','detail','ts','at'])
+        && request.resource.data.byId == request.auth.uid;
+    }
+  }
+}

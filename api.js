@@ -1,7 +1,8 @@
 // Flex free version: no Cloud Functions. Every action below is a normal Firestore write.
 // The real protection is firestore.rules (it re-checks everything here, so a cheater who skips this file gets rejected).
 // Bonus system: play credits only (no cash value). Admin switch and sign-up amount live in config/bonus.
-import {doc,collection,getDoc,getDocs,query,where,limit,orderBy,addDoc,setDoc,updateDoc,writeBatch,serverTimestamp,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+// Premium: packs/{id} (head only), users/{uid}.subUntil (set by admins), config/pay (UPI + WhatsApp for the Get Premium button).
+import {doc,collection,getDoc,getDocs,query,where,limit,orderBy,addDoc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const EMAIL='@flexplayers.app';
 const E=(code,msg)=>Object.assign(new Error(msg),{code:'functions/'+code});
 const s=v=>String(v==null?'':v).trim();
@@ -27,8 +28,16 @@ export function makeCall(auth,fs){
         b.set(doc(fs,'uidmap',u10),{authUid:uid,un});
         b.set(doc(fs,'users',uid),{uid:u10,name,un,ok18:true,gi,nick,gn:'Free Fire',pc:'FLEX'+u10.slice(-6),used:s(d.promo).toUpperCase().slice(0,20),role:'player',dep:0,win:0,bon:sb,pro:0,at:today(),createdAt:serverTimestamp()});
         b.set(doc(fs,'stats',uid),{un,name,pts:0,played:0,kills:0,rooms:[]});
+        b.set(doc(fs,'pcmap','FLEX'+u10.slice(-6)),{authUid:uid});
         const n=note(fs,uid,'Welcome to Flex! Your UID is '+u10+'.'+(sb>0?' You got '+sb+' bonus.':''));b.set(n.ref,n.data);
-        try{await b.commit();return{ok:true,bonus:sb}}catch(e){if(k===5)throw E('internal','Could not create your account. Try again.')}}},
+        let made=false;
+        try{await b.commit();made=true}catch(e){if(k===5)throw E('internal','Could not create your account. Try again.')}
+        if(!made)continue;
+        // promo code: count this player under the owner of the code (a failure here never breaks sign-up)
+        const code=s(d.promo).toUpperCase().slice(0,20);
+        if(code){try{const pm=await getDoc(doc(fs,'pcmap',code));
+          if(pm.exists()&&pm.data().authUid!==uid)await setDoc(doc(fs,'users',pm.data().authUid,'referrals',uid),{un,nick,code,at:today(),ts:Date.now()})}catch(e){}}
+        return{ok:true,bonus:sb}}},
     async joinRoom({roomId}){const uid=who(),rid=s(roomId);const [rs,u]=await Promise.all([getDoc(doc(fs,'rooms',rid)),mine()]);
       if(!rs.exists())throw E('not-found','Room not found.');const r=rs.data();
       if(u.blocked)throw E('permission-denied','Your account is blocked. Contact support.');
@@ -57,6 +66,11 @@ export function makeCall(auth,fs){
       if(count){const n=note(fs,uid,total+' bonus returned from '+count+' cancelled room(s).');await setDoc(n.ref,n.data)}
       return{ok:true,refunded:total,rooms:count}},
     async bonusConfig(){who();return bonusCfg()},
+    async myReferrals(){const uid=who();const u=await mine();
+      if(u.pc){try{const pr=doc(fs,'pcmap',u.pc);if(!(await getDoc(pr)).exists())await setDoc(pr,{authUid:uid})}catch(e){}}
+      const q=await getDocs(collection(fs,'users',uid,'referrals'));
+      const L=q.docs.map(d=>d.data()).sort((a,b)=>(b.ts||0)-(a.ts||0));
+      return{code:u.pc||'',count:L.length,list:L.slice(0,100).map(x=>({un:x.un,nick:x.nick,at:x.at}))}},
     async hostSaveRoom({id,room:r}){const uid=who(),m=await mine();
       const room={title:s(r.title),mode:s(r.mode),fmt:s(r.fmt),max:Number(r.max),fee:0,pv:0,prize:0,start:s(r.start),resultBy:s(r.resultBy),
         rules:(r.rules||[]).map(s).filter(Boolean).slice(0,30),pp:(r.pp&&r.pp.length?r.pp:[12,9,8,7,6,5,4,3,2,1]).slice(0,20).map(x=>Math.max(0,Math.floor(Number(x)||0))),kp:r.kp==null?1:Number(r.kp),minPts:Math.max(0,Math.floor(Number(r.minPts)||0)),
@@ -86,6 +100,8 @@ export function makeCall(auth,fs){
         await updateDoc(doc(fs,'rooms',id),{status:'Completed',paid:0,collected:0,cut:0,hostEarn:0,resultAt:Date.now(),board:out.map(o=>({name:o.un,rank:o.rank,kills:o.kills,pts:o.pts,win:0}))})}
       catch(e){throw E('permission-denied','Could not publish the result. Is this your room, and is it not already completed?')}return{ok:true}},
     async syncStats(){const uid=who();const [u,st,js]=await Promise.all([mine(),getDoc(doc(fs,'stats',uid)),getDocs(collection(fs,'users',uid,'joins'))]);
+      // older accounts: register the promo code once so other players can use it
+      if(u.pc){try{const pr=doc(fs,'pcmap',u.pc);if(!(await getDoc(pr)).exists())await setDoc(pr,{authUid:uid})}catch(e){}}
       let cur=st.exists()?st.data():null;
       if(!cur){cur={un:u.un,name:u.name,pts:0,played:0,kills:0,rooms:[]};await setDoc(doc(fs,'stats',uid),cur)}
       for(const j of js.docs){const d=j.data();if(!d.done||!d.res||cur.rooms.includes(j.id))continue;
@@ -119,6 +135,30 @@ export function makeCall(auth,fs){
     async adminSetBonus({on,amt}){const v=Math.floor(Number(amt));if(!(v>=0)||v>100000)throw E('invalid-argument','Bonus amount must be 0 to 100000.');
       try{await setDoc(doc(fs,'config','bonus'),{on:!!on,amt:v})}catch(e){throw E('permission-denied','Only the head admin can change bonus settings.')}
       await log('settings','bonus',(on?'on ':'off ')+v);return{ok:true}},
+    // ---------- premium subscription ----------
+    // Anyone with admin rights can switch it off. A normal admin can only add the days of an active pack. The head admin can add any days.
+    async adminSetSub({id,packId,days,off}){const t=await findUser(id);if(!t)throw E('not-found','User not found.');
+      const ts=await getDoc(doc(fs,'users',t));const cur=Math.max(0,Math.floor(Number(ts.data().subUntil)||0));
+      if(off){try{await updateDoc(doc(fs,'users',t),{subUntil:0,subPack:''})}catch(e){throw E('permission-denied','You are not allowed to do this for this account.')}
+        await log('sub-off',s(id),'');const n=note(fs,t,'Your premium has been stopped.');await setDoc(n.ref,n.data);return{ok:true}}
+      let d=0,pk=s(packId).toLowerCase();
+      if(pk&&pk!=='custom'){const ps=await getDoc(doc(fs,'packs',pk));if(!ps.exists()||ps.data().on!==true)throw E('failed-precondition','This pack is not available.');d=ps.data().days}
+      else{pk='custom';d=Math.floor(Number(days))}
+      if(!(d>=1)||d>3650)throw E('invalid-argument','Days must be 1 to 3650.');
+      const until=Math.max(cur,Date.now())+d*86400000;
+      try{await updateDoc(doc(fs,'users',t),{subUntil:until,subPack:pk})}catch(e){throw E('permission-denied','Not allowed. A normal admin can only add the days of an active pack. Check your phone clock too.')}
+      await log('sub-on',s(id),pk+' '+d+'d');
+      const n=note(fs,t,'Your premium is active until '+new Date(until).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'})+'.');await setDoc(n.ref,n.data);
+      return{ok:true,until}},
+    async adminSavePack({id,name,days,price,on}){const k=s(id).toLowerCase(),dd=Math.floor(Number(days)),pr=Math.floor(Number(price));
+      if(!/^[a-z0-9_]{1,20}$/.test(k))throw E('invalid-argument','Pack code: 1 to 20 small letters, numbers or underscore.');
+      if(!s(name)||s(name).length>40)throw E('invalid-argument','Write a pack name.');
+      if(!(dd>=1)||dd>3650)throw E('invalid-argument','Days must be 1 to 3650.');if(!(pr>=0)||pr>100000)throw E('invalid-argument','Price must be 0 to 100000.');
+      try{await setDoc(doc(fs,'packs',k),{name:s(name),days:dd,price:pr,on:on!==false})}catch(e){throw E('permission-denied','Only the head admin can change packs.')}
+      await log('pack',k,s(name)+' '+dd+'d '+pr);return{ok:true}},
+    async adminDeletePack({id}){const k=s(id).toLowerCase();try{await deleteDoc(doc(fs,'packs',k))}catch(e){throw E('permission-denied','Only the head admin can delete packs.')}await log('pack-delete',k,'');return{ok:true}},
+    async adminSavePay({upi,wa,note:nt}){try{await setDoc(doc(fs,'config','pay'),{upi:s(upi).slice(0,60),wa:s(wa).slice(0,200),note:s(nt).slice(0,200)})}catch(e){throw E('permission-denied','Only the head admin can change this.')}
+      await log('settings','pay','');return{ok:true}},
     async adminBlockUser({id,blocked}){const t=await findUser(id);if(!t)throw E('not-found','User not found.');if(t===who())throw E('failed-precondition','You cannot block yourself.');
       try{await updateDoc(doc(fs,'users',t),{blocked:!!blocked})}catch(e){throw E('permission-denied','Only the head admin can blacklist an admin.')}await log(blocked?'block':'unblock',s(id),'');return{ok:true}},
     async adminSetRole({id,role}){const t=await findUser(id);if(!t)throw E('not-found','User not found.');if(t===who())throw E('failed-precondition','You cannot change your own role.');
@@ -131,4 +171,4 @@ export function makeCall(auth,fs){
       await log('cancel-room',id,why);return{ok:true}}
   };
   return async(name,data)=>{if(!ops[name])throw E('failed-precondition','This feature is not available in the free version.');return ops[name](data||{})};
-                                                                                                                                             }
+}
