@@ -4,7 +4,7 @@
   "short_name": "Flex",
   "description": "Flex - Free Fire tournaments",
   "start_url": "./index.html",
-  "scope": "./",
+  "scope": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f3f4fb",
