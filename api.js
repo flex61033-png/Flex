@@ -94,10 +94,12 @@ export function makeCall(auth,fs){
         if(id){await updateDoc(doc(fs,'rooms',s(id)),room);return{id}}
         const ref=await addDoc(collection(fs,'rooms'),{...room,hostId:uid,hostUid:m.uid,hostName:m.name,status:'Open',joined:0,watching:0,total:0,createdAt:serverTimestamp()});return{id:ref.id}}
       catch(e){throw E('permission-denied','Could not save the room. Only open rooms can be edited, you must be a host, and a room can cost bonus only while bonus is turned on.')}},
-    async hostSetCreds({roomId,rid,rpw}){const id=s(roomId);if(!s(rid)||!s(rpw))throw E('invalid-argument','Enter both Room ID and password.');
+    async hostSetCreds({roomId,rid,rpw,mins}){const id=s(roomId);if(!s(rid)||!s(rpw))throw E('invalid-argument','Enter both Room ID and password.');
       const rs=await getDoc(doc(fs,'rooms',id));if(!rs.exists())throw E('not-found','Room not found.');
       const ps=await getDocs(collection(fs,'rooms',id,'players'));
-      try{await chunk(ps.docs,(b,p)=>{b.update(doc(fs,'users',p.id,'joins',id),{rid:s(rid),rpw:s(rpw)});const n=note(fs,p.id,'Room ID and password are ready for '+rs.data().title+'.');b.set(n.ref,n.data)});
+      // players see the Room ID and password only from (start time - mins). 0 = show now.
+      const mm=Math.max(0,Math.min(180,Math.floor(Number(mins)||0)));const st=Date.parse(rs.data().start);const showAt=(mm>0&&!isNaN(st))?st-mm*60000:0;
+      try{await chunk(ps.docs,(b,p)=>{b.update(doc(fs,'users',p.id,'joins',id),{rid:s(rid),rpw:s(rpw),showAt});const n=note(fs,p.id,showAt>Date.now()?'Room ID and password for '+rs.data().title+' will show '+mm+' minute(s) before the start.':'Room ID and password are ready for '+rs.data().title+'.');b.set(n.ref,n.data)});
         await updateDoc(doc(fs,'rooms',id),{status:'Live'})}catch(e){throw E('permission-denied','Could not publish. Is this your room and not completed?')}
       return{ok:true,players:ps.size}},
     async hostPublishResult({roomId,rows}){const id=s(roomId);const rs=await getDoc(doc(fs,'rooms',id));if(!rs.exists())throw E('not-found','Room not found.');
@@ -234,6 +236,10 @@ export function makeCall(auth,fs){
       const t=await findUser(id);if(!t)throw E('not-found','Player not found.');if(t===me)throw E('failed-precondition','You cannot invite yourself.');
       if((await getDoc(doc(fs,'rooms',rid,'roster',t))).exists())throw E('already-exists','This player has already joined.');
       try{await setDoc(doc(fs,'users',t,'invites',rid+'_'+me),{rid,title:s(rs.data().title).slice(0,80),by:m.un,fee:rs.data().coinFee||0,at:today(),ts:Date.now()})}catch(e){throw E('permission-denied','Could not send the invite. Try again.')}return{ok:true}},
+    // players who joined before the roster existed: add their own name to the room roster (self only, room must be open)
+    async ensureRoster({roomId}){const me=who(),rid=s(roomId);const [rs,j,ro]=await Promise.all([getDoc(doc(fs,'rooms',rid)),getDoc(doc(fs,'users',me,'joins',rid)),getDoc(doc(fs,'rooms',rid,'roster',me))]);
+      if(!rs.exists()||rs.data().status!=='Open'||!j.exists()||ro.exists())return{ok:true};const u=await mine();
+      try{await setDoc(doc(fs,'rooms',rid,'roster',me),{un:u.un,name:u.name,tname:s(u.tn||'').slice(0,30),team:[]})}catch(e){}return{ok:true}},
     async dismissInvite({id}){const me=who();try{await deleteDoc(doc(fs,'users',me,'invites',s(id)))}catch(e){throw E('permission-denied','Could not remove it.')}return{ok:true}},
     async adminSavePack({id,name,days,price,on}){const k=s(id).toLowerCase(),dd=Math.floor(Number(days)),pr=Math.floor(Number(price));
       if(!/^[a-z0-9_]{1,20}$/.test(k))throw E('invalid-argument','Pack code: 1 to 20 small letters, numbers or underscore.');
