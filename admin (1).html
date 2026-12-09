@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flex Admin</title>
+<style>
+:root{--bg:#F4F5FA;--card:#fff;--bd:#C9CEE4;--tx:#12162B;--mu:#4B5278;--ac:#D63A14;--on:#fff;--ok:#0B7A3E;--er:#B3261E;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1220;--card:#1A1F38;--bd:#3A4270;--tx:#F2F4FA;--mu:#B4BBD8;--ac:#FF5A36;--on:#0F1220;--ok:#5FD68F;--er:#FF8A80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1220;--card:#1A1F38;--bd:#3A4270;--tx:#F2F4FA;--mu:#B4BBD8;--ac:#FF5A36;--on:#0F1220;--ok:#5FD68F;--er:#FF8A80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,Arial,sans-serif;min-height:100vh}
+button,input,select{font:inherit}
+.logo{font-weight:900;letter-spacing:3px;color:var(--ac);font-size:24px;display:flex;align-items:center;gap:8px}
+.logo svg{width:1em;height:1em}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.hl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tag{font-size:13px;color:var(--mu);border:1px solid var(--bd);border-radius:20px;padding:6px 12px}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 48px;display:flex;flex-direction:column;gap:18px}
+h1{margin:0;font-size:28px}h2{margin:0;font-size:18px}
+.sub{margin:6px 0 0;color:var(--mu);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.f{display:flex;flex-direction:column;gap:6px}
+label{font-size:13px;color:var(--mu)}
+input,select{height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:15px;width:100%}
+.btn{height:44px;padding:0 20px;border-radius:10px;border:0;background:var(--ac);color:var(--on);font-weight:700;font-size:15px;cursor:pointer}
+.btn.o,.bk{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.bk{height:40px;padding:0 14px;border-radius:10px;font-weight:700;cursor:pointer}
+.bk.on{color:var(--ac);border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.top2{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.stats span{display:block;font-size:12px;color:var(--mu)}.stats b{font-size:18px}
+.acts{display:flex;gap:10px;flex-wrap:wrap}.acts .btn{flex:1;min-width:90px}
+.msg{min-height:20px;font-size:14px;color:var(--er)}.msg.ok{color:var(--ok)}
+.note{font-size:13px;color:var(--mu);margin:0;line-height:1.5}
+.row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--bd);font-size:15px}
+.row span:first-child{color:var(--mu)}
+.big{font-size:26px;font-weight:800}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.dlg{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:24px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:12px}
+@media (max-width:720px){header{padding:10px 16px}}
+
+.chips2{display:flex;gap:8px;flex-wrap:wrap}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--er);font-weight:700}
+select{appearance:auto}
+
+</style>
+<link rel="manifest" href="manifest-admin.json">
+<meta name="theme-color" content="#1e1e34">
+<link rel="icon" href="admin-192.png">
+<link rel="apple-touch-icon" href="admin-192.png">
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,collection,onSnapshot,getDoc,getDocs,getCountFromServer,query,where,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {makeCall} from "./api.js";
+const firebaseConfig={apiKey:"AIzaSyBni2uAapPjrpAUMFo1ZRCbbI9PEk_hay4",authDomain:"flex-5ebf4.firebaseapp.com",projectId:"flex-5ebf4",storageBucket:"flex-5ebf4.firebasestorage.app",messagingSenderId:"431927423811",appId:"1:431927423811:web:518e7a087d55a57c2f35f6"};
+const fbApp=initializeApp(firebaseConfig),fbAuth=getAuth(fbApp),fs=getFirestore(fbApp);
+const call=makeCall(fbAuth,fs);
+(function(){
+var S={base:null,packs:[],pay:{},bonus:{on:false,amt:0},rooms:[],reps:[],apps:[],perms:{},points:{},links:{},team:[],bl:[],subs:[],log:[],st:null,ready:false,busy:false},U=null,RES=null,EMAIL='@flexplayers.app';
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var MARK='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>';
+function emsg(e){var c=(e&&e.code)||'';if(c==='auth/invalid-credential'||c==='auth/user-not-found'||c==='auth/wrong-password'||c==='functions/not-found')return 'Wrong username/UID or password.';if(c==='auth/too-many-requests')return 'Too many attempts. Try again later.';if(c==='auth/network-request-failed')return 'No internet connection.';return (e&&e.message&&c.indexOf('functions/')===0)?e.message:'Something went wrong. Please try again.'}
+function msg(t,ok){var m=$('#msg');if(m){m.textContent=t;m.className='msg'+(ok?' ok':'')}}
+function isAdmin(){return S.base&&(S.base.role==='admin'||S.base.role==='head')&&!S.base.blocked}
+function isHead(){return S.base&&S.base.role==='head'&&!S.base.blocked}
+function dlg(inner){$('#modal').innerHTML='<div class="ov" data-a="close"><div class="dlg" role="dialog" aria-modal="true">'+inner+'</div></div>'}
+function info(t){dlg('<p class="sub">'+esc(t)+'</p><button class="btn" data-a="close">Close</button>')}
+function fld(id,l,t,ph,v){return '<div class="f"><label for="'+id+'">'+l+'</label><input id="'+id+'" type="'+(t||'text')+'" placeholder="'+esc(ph||'')+'" value="'+esc(v==null?'':v)+'" autocomplete="off"></div>'}
+function st(l,v){return '<div><span>'+l+'</span><b>'+(v==null?'-':v)+'</b></div>'}
+function fd(ms){try{return new Date(ms).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}catch(e){return ''}}
+function left(u){var d=(+u.subUntil||0)-Date.now();return d>0?Math.ceil(d/86400000):0}
+function who(u){return esc(u.name||u.un)+' (@'+esc(u.un)+') · '+esc(u.uid)}
+function shell(tab,inner){var tabs=[['dash','Dashboard'],['users','Players'],['prem','Premium'],['team','Team'],['rooms','Rooms'],['reports','Reports'+((S.reps.length+S.apps.length)?' ('+(S.reps.length+S.apps.length)+')':'')],['fol','Followers']].concat(isHead()?[['set','Settings']]:[]);
+var nav=tabs.map(function(x){return '<button class="bk '+(tab===x[0]?'on':'')+'" data-a="go" data-h="'+x[0]+'">'+x[1]+'</button>'}).join('');
+return '<header><div class="hl"><span class="logo">'+MARK+'FLEX</span><span class="tag">'+(isHead()?'Head admin':'Admin')+'</span></div><nav class="hl" aria-label="Main">'+nav+'<button class="bk" data-a="logout">Logout</button></nav></header><main>'+inner+'</main>'}
+function packOpts(){return S.packs.filter(function(p){return p.on}).map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+p.days+' days · ₹'+p.price+'</option>'}).join('')}
+var V={
+login:function(){return '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px"><div class="card" style="width:100%;max-width:420px"><span class="logo">'+MARK+'FLEX</span><div><h1>Admin login</h1><p class="sub">Login with your Flex account.</p></div>'+fld('u','Username / User ID','text','Username or 10-digit UID')+'<div class="f"><label for="pw">Password</label><input id="pw" type="password" autocomplete="off"></div><div class="msg" id="msg" role="alert"></div><button class="btn" data-a="login">Login</button></div></div>'},
+noaccess:function(){return '<header><div class="hl"><span class="logo">'+MARK+'FLEX</span></div><nav class="hl"><button class="bk" data-a="logout">Logout</button></nav></header><main><div class="card"><h2>No access</h2><p class="sub" style="margin:0">This account is not an admin.</p></div></main>'},
+dash:function(){var a=S.st,run=0,rr=0;S.rooms.forEach(function(r){if(r.status==='Open'||r.status==='Live'){run+=r.joined||0;rr++}});
+return shell('dash','<div class="top2"><div><h1>Dashboard</h1><p class="sub">Everything in one place</p></div><button class="btn o" data-a="stats">Refresh numbers</button></div><div class="card"><h2>People</h2><div class="stats">'+st('Total players',a&&a.players)+st('Premium now',a&&a.prem)+st('Hosts',a&&a.hosts)+st('Admins',a&&a.admins)+st('Blacklisted',a&&a.blocked)+'</div></div><div class="card"><h2>Rooms</h2><div class="stats">'+st('Rooms running',rr)+st('Players in open rooms',run)+st('Open reports',S.reps.length)+'</div></div><div class="card"><h2>Signup bonus</h2><div class="stats">'+st('Status',S.bonus.on?'ON':'OFF')+st('Bonus per signup',S.bonus.amt)+'</div></div>')},
+users:function(){var body='';
+if(RES&&RES.length>1){body='<div class="card"><h2>'+RES.length+' players found</h2>'+RES.map(function(u){return '<div class="row"><span>'+who(u)+'</span><button class="bk" data-a="open" data-id="'+esc(u.id)+'">Open</button></div>'}).join('')+'</div>'}
+if(U){var l=left(U),isH=U.role==='head';
+body='<div class="card"><div class="top2"><h2>'+esc(U.name)+' (@'+esc(U.un)+')</h2><span class="tag">'+esc(U.role||'player')+(U.blocked?' · blacklisted':'')+(U.hold?' · on hold':'')+'</span></div>'
++'<div class="row"><span>UID</span><b>'+esc(U.uid)+'</b></div><div class="row"><span>Game ID</span><b>'+esc(U.gi)+'</b></div><div class="row"><span>Nickname</span><b>'+esc(U.nick||'-')+'</b></div><div class="row"><span>Payment ID</span><b>'+esc(U.pay||'-')+'</b></div><div class="row"><span>Premium balance</span><b>'+(U.bon||0)+'</b></div>'
++'<div class="row"><span>Premium</span><b class="'+(l?'ok':'')+'">'+(l?'Active until '+fd(U.subUntil)+' ('+l+' days left)':'Not active')+'</b></div>'
++'<div class="acts">'+((isHead()||S.perms.balOn)?'<button class="btn" data-a="bonadj">Add / remove premium balance</button>':'')+''+(U.role==='host'?'<button class="btn o" data-a="hostdet">Host details</button><button class="btn o" data-a="offon" data-o="1">Make official host</button><button class="btn o" data-a="offon" data-o="0">Make normal host</button>':'')+'</div>'+'<div class="acts"><button class="btn" data-a="subon">'+(l?'Add premium days':'Start premium')+'</button>'+(l?'<button class="btn o" data-a="suboff">Stop premium</button>':'')+'</div>'
++(isH?'':'<div class="acts"><button class="btn o" data-a="blk" data-un="'+esc(U.un)+'" data-b="'+(U.blocked?'0':'1')+'">'+(U.blocked?'Remove from blacklist':'Blacklist')+'</button><button class="btn o" data-a="hold" data-un="'+esc(U.un)+'" data-h="'+(U.hold?'0':'1')+'">'+(U.hold?'Clear hold':'Put on hold')+'</button><button class="btn o" data-a="rolebtn">Change role</button></div>')+'</div>'}
+var BL=S.bl.map(function(u){return '<div class="row"><span>'+who(u)+' · '+esc(u.role||'player')+'</span><button class="bk" data-a="blk" data-un="'+esc(u.un)+'" data-b="0">Remove</button></div>'}).join('');
+return shell('users','<div><h1>Players</h1><p class="sub">Search by name, username, or paste the 10-digit Flex UID (not the game ID).</p></div><div class="card"><div class="grid">'+fld('q','Search','text','Name, username or UID')+'</div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn" data-a="search">Search</button></div></div>'+body+'<div class="card"><h2>Blacklist</h2>'+(BL||'<p class="sub" style="margin:0">No one is blacklisted.</p>')+'<p class="note">A blacklisted person cannot join rooms. A blacklisted host cannot use the host panel.</p></div>')},
+prem:function(){
+var A=S.subs.slice().sort(function(a,b){return a.subUntil-b.subUntil}).map(function(u){return '<div class="row"><span>'+who(u)+'<br><small>'+esc(u.subPack||'')+' · until '+fd(u.subUntil)+' ('+left(u)+' days)</small></span><button class="bk" data-a="stopsub" data-un="'+esc(u.un)+'">Stop</button></div>'}).join('');
+var h='<div><h1>Premium</h1><p class="sub">Players who paid for a pack. Start or stop premium from the Players tab.</p></div><div class="card"><h2>Active premium players ('+S.subs.length+')</h2>'+(A||'<p class="sub" style="margin:0">No active premium players.</p>')+'</div>';
+if(isHead()){
+var P=S.packs.map(function(p){return '<div class="row"><span><b>'+esc(p.name)+'</b> · '+p.days+' days · ₹'+p.price+' · code '+esc(p.id)+' · '+(p.on?'<span class="ok">on</span>':'off')+'</span><span class="acts"><button class="bk" data-a="editpack" data-id="'+esc(p.id)+'">Edit</button><button class="bk" data-a="delpack" data-id="'+esc(p.id)+'">Delete</button></span></div>'}).join('');
+var py=S.pay||{};
+h+='<div class="card"><h2>Packs (only you can change these)</h2>'+(P||'<p class="sub" style="margin:0">No pack yet. Add one below.</p>')+'<h2>Add or change a pack</h2><div class="grid">'+fld('pi','Code (small letters, e.g. w30)','text','w30')+fld('pn','Name','text','Weekly 30')+fld('pd','Days','number','7')+fld('pp','Price (₹)','number','30')+'<div class="f"><label for="po">Available to players</label><select id="po"><option value="1">Yes</option><option value="0">No</option></select></div></div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn" data-a="savepack">Save pack</button></div></div>'
++'<div class="card"><h2>Community links</h2><p class="note">One link per line like: WhatsApp group | https://chat.whatsapp.com/... Players see these in their profile.</p><div class="f"><label for="lk">Links</label><textarea id="lk" rows="5">'+esc(((S.links||{}).items||[]).map(function(x){return x.t+' | '+x.u}).join('\n'))+'</textarea></div><div class="msg" id="msg5" role="alert"></div><div class="acts"><button class="btn" data-a="savelinks">Save links</button></div></div><div class="card"><h2>Points for every match</h2><p class="note">Set once. Every new room uses these points and hosts cannot change them. No points for reviving. Rank points: write rank 1, rank 2, rank 3 ... with commas.</p>'+['Solo','Duo','Squad'].map(function(m,i){var c=(S.points||{})[m]||{};return '<div class="grid">'+fld('k'+i,m+': points per kill','number','1',c.kp==null?1:c.kp)+fld('p'+i,m+': rank points','text','12,9,8,7,6,5,4,3,2,1',(c.pp||[12,9,8,7,6,5,4,3,2,1]).join(','))+'</div>'}).join('')+'<div class="msg" id="msg4" role="alert"></div><div class="acts"><button class="btn" data-a="savepts">Save points</button></div></div><div class="card"><h2>What normal admins can do</h2><p class="note">Choose what a normal admin may do. You (head admin) can always do everything. Blocking and roles are ON by default.</p><div class="grid">'+fld('pb','Admins can change premium balance (1 = yes, 0 = no)','number','1',S.perms.balOn?1:0)+fld('pm','Most an admin can add at one time','number','500',S.perms.balMax||0)+fld('pk','Admins can blacklist or hold players (1 = yes, 0 = no)','number','1',S.perms.blockOn===false?0:1)+fld('pr','Admins can change roles player/host (1 = yes, 0 = no)','number','1',S.perms.roleOn===false?0:1)+fld('pc','Admins can cancel rooms (1 = yes, 0 = no)','number','1',S.perms.cancelOn===false?0:1)+'</div><div class="msg" id="msg3" role="alert"></div><div class="acts"><button class="btn" data-a="saveperms">Save</button></div></div><div class="card"><h2>Where players pay</h2><p class="note">Players see this on the Get Premium screen. WhatsApp: a phone number with country code (example 919876543210) or a group link.</p><div class="grid">'+fld('yu','UPI ID','text','name@bank',py.upi)+fld('yw','WhatsApp number or link','text','919876543210',py.wa)+fld('yn','Short note for players','text','Pay, then send the payment ID.',py.note)+'</div><div class="msg" id="msg2" role="alert"></div><div class="acts"><button class="btn" data-a="savepay">Save</button></div></div>'
++'<div class="card"><h2>Recent admin actions</h2>'+(S.log.map(function(x){return '<div class="row"><span>'+esc(x.at||'')+' · '+esc(x.by)+' · '+esc(x.act)+'</span><span>'+esc(x.target)+' '+esc(x.detail)+'</span></div>'}).join('')||'<p class="sub" style="margin:0">Nothing yet.</p>')+'</div>'}
+return shell('prem',h)},
+team:function(){function sec(role,title){var L=S.team.filter(function(u){return u.role===role}).map(function(u){var me=u.id===fbAuth.currentUser.uid;
+return '<div class="card"><div class="top2"><h2>'+who(u)+'</h2><span class="tag">'+(u.blocked?'blacklisted':'active')+'</span></div>'+(me||u.role==='head'?'<p class="note">'+(me?'This is you.':'Head admin.')+'</p>':'<div class="acts"><button class="btn o" data-a="blk" data-un="'+esc(u.un)+'" data-b="'+(u.blocked?'0':'1')+'">'+(u.blocked?'Remove blacklist':'Blacklist')+'</button><button class="btn o" data-a="remove" data-un="'+esc(u.un)+'">Remove from team</button></div>')+'</div>'}).join('');
+return '<h2>'+title+'</h2>'+(L?'<div class="cards">'+L+'</div>':'<div class="card"><p class="sub" style="margin:0">None yet.</p></div>')}
+return shell('team','<div><h1>Team</h1><p class="sub">Hosts and admins. The person must Sign Up in the player app first.</p></div><div class="card"><h2>Add a team member</h2><div class="grid">'+fld('tu','Username or UID','text','Username or 10-digit UID')+'<div class="f"><label for="tr">Role</label><select id="tr"><option value="host">Host</option>'+(isHead()?'<option value="admin">Admin</option>':'')+'</select></div></div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn" data-a="addteam">Add</button></div></div>'+sec('host','Hosts')+sec('admin','Admins'))},
+rooms:function(){var L=S.rooms.slice().sort(function(a,b){return String(b.start).localeCompare(String(a.start))}).map(function(r){return '<div class="row"><span>'+esc(r.title)+' · '+esc(r.mode)+' '+esc(r.fmt)+' · '+(r.joined||0)+'/'+r.max+' players · host '+esc(r.hostName||'?')+(r.coinFee>0?' · premium '+r.coinFee+' x '+(r.joined||0)+' = '+(r.coinFee*(r.joined||0))+' collected':' · free')+'</span><span><b>'+esc(r.status)+'</b> '+((r.status==='Open'||r.status==='Live')?'<button class="bk" data-a="canc" data-id="'+esc(r.id)+'">Cancel</button>':'')+'</span></div>'}).join('');
+return shell('rooms','<div><h1>Rooms</h1><p class="sub">Cancelling a room tells every joined player.</p></div><div class="card">'+(L||'<p class="sub" style="margin:0">No rooms yet.</p>')+'</div>')},
+reports:function(){var L=S.reps.map(function(x){var r=S.rooms.find(function(q){return q.id===x.roomId})||{};return '<div class="card"><div class="top2"><h2>'+esc(r.title||x.roomId)+'</h2><span class="tag">Host '+esc(r.hostName||'?')+'</span></div><p class="note">By @'+esc(x.un)+': '+esc(x.t)+'</p>'+(r.hostUid?'<button class="bk" data-a="blk" data-b="1" data-un="'+esc(r.hostUid)+'">Block host</button>':'')+'</div>'}).join('');
+return shell('reports','<div><h1>Reports</h1><p class="sub">Players report fake results or missing hosts here.</p></div>'+S.apps.map(function(x){return '<div class="card"><div class="top2"><h2>Host request: '+esc(x.name)+'</h2><span class="tag">@'+esc(x.un)+'</span></div><p class="note">UID '+esc(x.uid)+' · Game name '+esc(x.nick||'-')+' · '+esc(x.at||'')+'</p><div class="acts"><button class="btn" data-a="happ" data-id="'+esc(x.id)+'" data-ok="1">Make host</button><button class="btn o" data-a="happ" data-id="'+esc(x.id)+'" data-ok="0">Reject</button></div></div>'}).join('')+(L||'<div class="card"><p class="sub" style="margin:0">No reports.</p></div>'))},
+fol:function(){var A=S.fers||[],B=S.fing||[],set={};B.forEach(function(x){set[x.un]=1});return shell('fol','<div><h1>Followers</h1><p class="sub">Who follows you and who you follow</p></div><div class="card"><div class="stats"><div><span>Followers</span><b>'+A.length+'</b></div><div><span>Following</span><b>'+B.length+'</b></div></div><div class="f"><label for="fu">Follow by UID or username</label><input id="fu" type="text"></div><div class="acts"><button class="btn" data-a="fol">Follow</button></div></div><div class="card"><h2>Followers</h2>'+(A.map(function(x){return '<div class="row"><span>@'+esc(x.un)+'</span>'+(set[x.un]?'<span>Following</span>':'<button class="btn o" data-a="fol" data-id="'+esc(x.un)+'">Follow back</button>')+'</div>'}).join('')||'<p class="sub">No followers yet.</p>')+'</div><div class="card"><h2>Following</h2>'+(B.map(function(x){return '<div class="row"><span>@'+esc(x.un)+'</span><button class="btn o" data-a="unfol" data-id="'+esc(x.un)+'">Unfollow</button></div>'}).join('')||'<p class="sub">You follow nobody yet.</p>')+'</div>')},
+set:function(){var b=S.bonus;return shell('set','<div><h1>Settings</h1><p class="sub">Only the head admin sees this.</p></div><div class="card"><h2>Signup bonus: '+(b.on?'ON':'OFF')+'</h2><p class="note">Bonus is play credit only. It has no cash value. A new player gets this amount at sign-up while the switch is ON.</p><div class="grid">'+fld('sb','Bonus per signup','number','0',b.amt)+'<div class="f"><label for="so">Switch</label><select id="so"><option value="1"'+(b.on?' selected':'')+'>ON</option><option value="0"'+(b.on?'':' selected')+'>OFF</option></select></div></div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn" data-a="savebonus">Save</button></div></div>')}
+};
+function route(){var h=(location.hash||'').slice(1)||'dash';if(S.busy)return;
+if(!S.ready){$('#app').innerHTML='<p class="sub" style="padding:40px;text-align:center">Loading...</p>';return}
+if(!fbAuth.currentUser){$('#app').innerHTML=V.login();return}
+if(!S.base){$('#app').innerHTML='<p class="sub" style="padding:40px;text-align:center">Loading...</p>';return}
+if(!isAdmin()){$('#app').innerHTML=V.noaccess();return}
+if(!V[h]||h==='login'||h==='noaccess'||(h==='set'&&!isHead()))h='dash';
+if(location.hash.slice(1)!==h)try{history.replaceState(null,'','#'+h)}catch(e){}
+$('#app').innerHTML=V[h]()}
+function go(h){if(location.hash==='#'+h)route();else location.hash=h}
+function refresh(){var a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT'))return;if($('#modal').innerHTML)return;route()}
+async function loadUser(id){var d=await getDoc(doc(fs,'users',id));return d.exists()?Object.assign({id:d.id},d.data()):null}
+async function loadStats(){try{var U0=collection(fs,'users'),n=Date.now();
+var r=await Promise.all([getCountFromServer(query(U0,where('role','==','player'))),getCountFromServer(query(U0,where('role','==','host'))),getCountFromServer(query(U0,where('role','in',['admin','head']))),getCountFromServer(query(U0,where('blocked','==',true))),getCountFromServer(query(U0,where('subUntil','>',n)))]);
+S.st={players:r[0].data().count,hosts:r[1].data().count,admins:r[2].data().count,blocked:r[3].data().count,prem:r[4].data().count};route()}catch(e){console.error(e)}}
+async function act(b,fn,done){b.disabled=true;try{await fn();$('#modal').innerHTML='';if(done)await done();route()}catch(err){b.disabled=false;msg(emsg(err))}}
+async function reloadU(){if(U)U=await loadUser(U.id)}
+document.addEventListener('click',async function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a,id=b.dataset.id,un=b.dataset.un;
+if(a==='go'){go(b.dataset.h);if(b.dataset.h==='dash')loadStats()}
+else if(a==='close'){if(e.target===b||b.classList.contains('btn'))$('#modal').innerHTML=''}
+else if(a==='stats'){b.disabled=true;await loadStats();b.disabled=false}
+else if(a==='login'){var idv=($('#u').value||'').trim(),pw=$('#pw').value;if(!idv||!pw)return msg('Enter username/UID and password.');
+b.disabled=true;S.busy=true;
+try{var em=/^\d{10}$/.test(idv)?(await call('resolveLogin',{id:idv})).email:idv.toLowerCase()+EMAIL;await signInWithEmailAndPassword(fbAuth,em,pw);S.busy=false;route()}catch(err){S.busy=false;msg(emsg(err))}
+b.disabled=false}
+else if(a==='fol'||a==='unfol'){var fid=b.dataset.id||($('#fu')?$('#fu').value.trim():'');if(!fid)return alert('Enter a UID or username.');b.disabled=true;try{await call(a==='fol'?'followUser':'unfollowUser',{id:fid});if($('#fu'))$('#fu').value=''}catch(err){alert(err.message)}b.disabled=false}
+else if(a==='logout'){await signOut(fbAuth);U=null;RES=null;location.hash='dash'}
+else if(a==='search'){var q=($('#q').value||'').trim();if(!q)return msg('Type a name, username or UID.');b.disabled=true;U=null;RES=null;
+try{var found={};
+if(/^\d{10}$/.test(q)){var m=await getDoc(doc(fs,'uidmap',q));if(m.exists()){var uu=await loadUser(m.data().authUid);if(uu)found[uu.id]=uu}}
+else{var U0=collection(fs,'users'),lo=q.toLowerCase(),cap=q.charAt(0).toUpperCase()+q.slice(1);
+var qs=await Promise.all([getDocs(query(U0,where('un','==',lo),limit(1))),getDocs(query(U0,where('name','>=',q),where('name','<=',q+''),limit(8))),getDocs(query(U0,where('name','>=',cap),where('name','<=',cap+''),limit(8)))]);
+qs.forEach(function(s){s.docs.forEach(function(d){found[d.id]=Object.assign({id:d.id},d.data())})})}
+var list=Object.keys(found).map(function(k){return found[k]});
+if(!list.length){b.disabled=false;return msg('No player found.')}
+if(list.length===1)U=list[0];else RES=list;route()}catch(err){b.disabled=false;msg(emsg(err))}}
+else if(a==='open'){U=RES.find(function(x){return x.id===id})||await loadUser(id);RES=null;route()}
+else if(a==='subon'){var po=packOpts();dlg('<h2>Premium for @'+esc(U.un)+'</h2><p class="note">Send this only after you saw the money in your UPI or bank app.</p><div class="f"><label for="sp">Pack</label><select id="sp">'+po+(isHead()?'<option value="custom">Custom days</option>':'')+'</select></div>'+(isHead()?fld('sd','Custom days (only if you chose Custom days)','number','30'):'')+'<div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="subok">Start</button></div>');if(!po&&!isHead())msg('No pack is available. Ask the head admin to add one.')}
+else if(a==='hostdet'){b.disabled=true;try{var D=await call('adminHostDetail',{id:U.un});var R2=function(l,v){return '<div class="row"><span>'+l+'</span><b>'+v+'</b></div>'};dlg('<h2>Host @'+esc(U.un)+'</h2>'+R2('Type',D.official?'Official host':'Normal host')+R2('Rating',D.ratings?D.rating+' ('+D.ratings+' ratings)':'No ratings yet')+R2('Rooms hosted',D.rooms)+R2('Completed rooms',D.completed)+R2('Premium rooms',D.premiumRooms)+R2('Players in premium rooms',D.premiumPlayers)+R2('Premium collected',D.collected)+R2('Host commission so far',D.earned)+R2('Followers',D.fc)+R2('Following',D.fg)+'<p class="note">Use these numbers to add the host share by hand with Add / remove premium balance.</p><div class="acts"><button class="btn" data-a="close">Close</button></div>')}catch(err){alert(emsg(err))}b.disabled=false}
+else if(a==='offon'){act(b,function(){return call('adminSetOfficial',{id:U.un,official:b.dataset.o==='1'})})}
+else if(a==='bonadj'){dlg('<h2>Premium balance for @'+esc(U.un)+'</h2><p class="note">Now: '+(U.bon||0)+'. Add only after you saw the payment. Use minus to remove.</p>'+fld('ba','Amount (example 100 or -50)','number','')+'<div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Back</button><button class="btn" data-a="bonok">Save</button></div>')}
+else if(a==='bonok'){var dv=$('#ba')?+$('#ba').value:0;if(!dv)return msg('Enter an amount.');act(b,function(){return call('adminAdjustBon',{id:U.un,delta:dv})},reloadU)}
+else if(a==='happ'){act(b,function(){return call('adminHostApp',{id:b.dataset.id,approve:b.dataset.ok==='1'})})}
+else if(a==='subok'){var pk=$('#sp')?$('#sp').value:'';if(!pk)return msg('Choose a pack.');act(b,function(){return call('adminSetSub',{id:U.un,packId:pk,days:$('#sd')?+$('#sd').value:0})},reloadU)}
+else if(a==='suboff'){dlg('<h2>Stop premium?</h2><p class="note">@'+esc(U.un)+' loses premium now.</p><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Back</button><button class="btn" data-a="suboffok">Stop</button></div>')}
+else if(a==='suboffok'){act(b,function(){return call('adminSetSub',{id:U.un,off:true})},reloadU)}
+else if(a==='stopsub'){dlg('<h2>Stop premium?</h2><p class="note">@'+esc(un)+' loses premium now.</p><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Back</button><button class="btn" data-a="stopsubok" data-un="'+esc(un)+'">Stop</button></div>')}
+else if(a==='stopsubok'){act(b,function(){return call('adminSetSub',{id:un,off:true})},reloadU)}
+else if(a==='hold'){b.disabled=true;try{await call('adminHoldUser',{id:un,hold:b.dataset.h==='1'});await reloadU();route()}catch(err){b.disabled=false;info(emsg(err))}}
+else if(a==='blk'){b.disabled=true;try{await call('adminBlockUser',{id:un,blocked:b.dataset.b==='1'});if(U&&U.un===un)await reloadU();route()}catch(err){b.disabled=false;info(emsg(err))}}
+else if(a==='rolebtn'){dlg('<h2>Change role</h2><div class="f"><label for="xr">Role</label><select id="xr"><option value="player">Player</option><option value="host">Host</option>'+(isHead()?'<option value="admin">Admin</option>':'')+'</select></div><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="roleok">Save</button></div>');$('#xr').value=U.role||'player'}
+else if(a==='roleok'){act(b,function(){return call('adminSetRole',{id:U.un,role:$('#xr').value})},reloadU)}
+else if(a==='addteam'){var tu=($('#tu').value||'').trim();if(!tu)return msg('Type the username or UID.');b.disabled=true;try{await call('adminSetRole',{id:tu,role:$('#tr').value});msg('Added.',true)}catch(err){msg(emsg(err))}b.disabled=false}
+else if(a==='remove'){dlg('<h2>Remove from team?</h2><p class="note">@'+esc(un)+' becomes a normal player again.</p><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Cancel</button><button class="btn" data-a="removeok" data-un="'+esc(un)+'">Remove</button></div>')}
+else if(a==='removeok'){act(b,function(){return call('adminSetRole',{id:un,role:'player'})})}
+else if(a==='canc'){dlg('<h2>Cancel this room?</h2><p class="note">Every joined player is told.</p>'+fld('xn','Reason (players will see it)')+'<div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Back</button><button class="btn" data-a="canok" data-id="'+esc(id)+'">Cancel room</button></div>')}
+else if(a==='canok'){act(b,function(){return call('adminCancelRoom',{roomId:id,reason:($('#xn').value||'').trim()})})}
+else if(a==='editpack'){var p=S.packs.find(function(x){return x.id===id});if(!p)return;$('#pi').value=p.id;$('#pn').value=p.name;$('#pd').value=p.days;$('#pp').value=p.price;$('#po').value=p.on?'1':'0';window.scrollTo(0,document.body.scrollHeight/3)}
+else if(a==='savepack'){b.disabled=true;try{await call('adminSavePack',{id:$('#pi').value,name:$('#pn').value,days:$('#pd').value,price:$('#pp').value,on:$('#po').value==='1'});msg('Saved.',true);['pi','pn','pd','pp'].forEach(function(i){$('#'+i).value=''})}catch(err){msg(emsg(err))}b.disabled=false}
+else if(a==='delpack'){dlg('<h2>Delete this pack?</h2><p class="note">Players who already have premium keep it.</p><div class="msg" id="msg" role="alert"></div><div class="acts"><button class="btn o" data-a="close">Back</button><button class="btn" data-a="delpackok" data-id="'+esc(id)+'">Delete</button></div>')}
+else if(a==='delpackok'){act(b,function(){return call('adminDeletePack',{id:id})})}
+else if(a==='savelinks'){b.disabled=true;var LI=($('#lk').value||'').split('\n').map(function(x){var i=x.indexOf('|');return i<0?null:{t:x.slice(0,i).trim(),u:x.slice(i+1).trim()}}).filter(Boolean);var m6=$('#msg5');try{await call('adminSetLinks',{items:LI});if(m6){m6.textContent='Saved.';m6.className='msg ok'}}catch(err){if(m6){m6.textContent=emsg(err);m6.className='msg'}}b.disabled=false}
+else if(a==='savepts'){b.disabled=true;var PD={};['Solo','Duo','Squad'].forEach(function(m,i){PD[m]={kp:+$('#k'+i).value,pp:$('#p'+i).value.split(',').map(function(x){return +x.trim()})}});var mm=$('#msg4');try{await call('adminSetPoints',PD);if(mm){mm.textContent='Saved. New rooms use these points.';mm.className='msg ok'}}catch(err){if(mm){mm.textContent=emsg(err);mm.className='msg'}}b.disabled=false}
+else if(a==='saveperms'){b.disabled=true;try{await call('adminSetPerms',{balOn:+$('#pb').value===1,balMax:+$('#pm').value,blockOn:+$('#pk').value===1,roleOn:+$('#pr').value===1,cancelOn:+$('#pc').value===1});var m4=$('#msg3');if(m4){m4.textContent='Saved.';m4.className='msg ok'}}catch(err){var m5=$('#msg3');if(m5){m5.textContent=emsg(err);m5.className='msg'}}b.disabled=false}
+else if(a==='savepay'){b.disabled=true;try{await call('adminSavePay',{upi:$('#yu').value,wa:$('#yw').value,note:$('#yn').value});var m2=$('#msg2');if(m2){m2.textContent='Saved.';m2.className='msg ok'}}catch(err){var m3=$('#msg2');if(m3){m3.textContent=emsg(err);m3.className='msg'}}b.disabled=false}
+else if(a==='savebonus'){b.disabled=true;try{await call('adminSetBonus',{on:$('#so').value==='1',amt:$('#sb').value});msg('Saved.',true)}catch(err){msg(emsg(err))}b.disabled=false}
+});
+window.addEventListener('hashchange',route);
+var unsubs=[];function fail(e){console.error(e)}
+function list(key,qs){S[key]=qs.docs.map(function(d){return Object.assign({id:d.id},d.data())});refresh()}
+onAuthStateChanged(fbAuth,function(user){unsubs.forEach(function(f){f()});unsubs=[];S.base=null;S.rooms=[];S.reps=[];S.team=[];S.bl=[];S.subs=[];S.log=[];S.packs=[];S.st=null;
+if(user){var was=null;
+unsubs.push(onSnapshot(doc(fs,'users',user.uid),function(d){S.base=d.exists()?d.data():null;
+if(S.base&&(S.base.role==='admin'||S.base.role==='head')&&was!=='admin'&&was!=='head'){
+unsubs.push(onSnapshot(doc(fs,'config','bonus'),function(x){var d2=x.exists()?x.data():{};S.bonus={on:d2.on===true,amt:d2.amt||0};refresh()},fail));
+unsubs.push(onSnapshot(collection(fs,'users',fbAuth.currentUser.uid,'following'),function(qs){S.fing=qs.docs.map(function(d){return d.data()});refresh()},function(){}));
+unsubs.push(onSnapshot(collection(fs,'users',fbAuth.currentUser.uid,'followers'),function(qs){S.fers=qs.docs.map(function(d){return d.data()});refresh()},function(){}));
+unsubs.push(onSnapshot(doc(fs,'config','links'),function(x){S.links=x.exists()?x.data():{};refresh()},function(){}));
+unsubs.push(onSnapshot(doc(fs,'config','points'),function(x){S.points=x.exists()?x.data():{};refresh()},function(){}));
+unsubs.push(onSnapshot(doc(fs,'config','perms'),function(x){S.perms=x.exists()?x.data():{};refresh()},function(){}));
+unsubs.push(onSnapshot(doc(fs,'config','pay'),function(x){S.pay=x.exists()?x.data():{};refresh()},fail));
+unsubs.push(onSnapshot(collection(fs,'packs'),function(qs){list('packs',qs)},fail));
+unsubs.push(onSnapshot(query(collection(fs,'rooms'),limit(200)),function(qs){list('rooms',qs)},fail));
+unsubs.push(onSnapshot(query(collection(fs,'hostApps'),limit(50)),function(qs){list('apps',qs)},fail));
+unsubs.push(onSnapshot(query(collection(fs,'reports'),orderBy('ts','desc'),limit(50)),function(qs){list('reps',qs)},fail));
+unsubs.push(onSnapshot(query(collection(fs,'users'),where('role','in',['host','admin','head'])),function(qs){list('team',qs)},fail));
+unsubs.push(onSnapshot(query(collection(fs,'users'),where('blocked','==',true),limit(100)),function(qs){list('bl',qs)},fail));
+unsubs.push(onSnapshot(query(collection(fs,'users'),where('subUntil','>',Date.now()),orderBy('subUntil'),limit(100)),function(qs){list('subs',qs)},fail));
+unsubs.push(onSnapshot(query(collection(fs,'adminLog'),orderBy('ts','desc'),limit(40)),function(qs){list('log',qs)},fail));
+loadStats()}
+was=S.base&&S.base.role;refresh()},fail))}
+S.ready=true;route()});
+route();
+})();
+</script>
+<script>
+(function(){
+var ev=null,btn=null;
+function standalone(){return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true}
+function ios(){return /iphone|ipad|ipod/i.test(navigator.userAgent)}
+function hideB(){if(btn){btn.remove();btn=null}}
+function showB(){if(btn||standalone())return;
+ btn=document.createElement('button');btn.type='button';btn.textContent='Install app';
+ btn.setAttribute('style','position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:15;height:44px;padding:0 20px;border-radius:22px;border:0;background:var(--ac,#d63a14);color:var(--on,#fff);font:700 15px Inter,Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer');
+ btn.onclick=function(){
+  if(ev){ev.prompt();ev.userChoice.then(function(){ev=null;hideB()}).catch(function(){})}
+  else{alert(ios()?'To install: tap the Share button in Safari, then "Add to Home Screen".':'To install: open the browser menu (three dots) and tap "Install app" or "Add to Home screen".')}};
+ document.body.appendChild(btn)}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;showB()});
+window.addEventListener('appinstalled',function(){ev=null;hideB()});
+window.addEventListener('load',function(){setTimeout(function(){if(!standalone()&&!btn)showB()},1500)});
+})();
+</script>
+</body>
+</html>
